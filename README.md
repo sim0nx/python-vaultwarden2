@@ -19,8 +19,8 @@ Server administration (`/admin`) is covered by a separate admin client.
 
 ## Documentation
 
-The documentation in [`docs/`](docs/index.md) has the user guide, the API reference and the
-[development setup](docs/development.md). Start with [Getting started](docs/guide/getting-started.md).
+The [documentation](https://python-vaultwarden2.readthedocs.io/en/latest/) has the user guide, the API reference and the
+[development setup](https://python-vaultwarden2.readthedocs.io/en/latest/development/). Start with [Getting started](https://python-vaultwarden2.readthedocs.io/en/latest/guide/getting-started/).
 
 ## License
 

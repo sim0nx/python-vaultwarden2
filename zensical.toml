@@ -1,7 +1,10 @@
 [project]
+site_url = "https://python-vaultwarden2.readthedocs.io/en/latest/"
 site_name = "python-vaultwarden2"
 site_description = "Python client library for Vaultwarden"
 docs_dir = "docs"
+repo_url = "https://github.com/sim0nx/python-vaultwarden2"
+repo_name = "sim0nx/python-vaultwarden2"
 nav = [
   { "Home" = "index.md" },
   { "Guide" = [

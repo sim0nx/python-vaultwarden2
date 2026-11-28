@@ -43,6 +43,7 @@ content-type = "text/markdown"
 
 [project.urls]
 Homepage = "https://github.com/sim0nx/python-vaultwarden2"
+Documentation = "https://python-vaultwarden2.readthedocs.io/en/latest/"
 Repository = "https://github.com/sim0nx/python-vaultwarden2"
 Issues = "https://github.com/sim0nx/python-vaultwarden2/issues"
 

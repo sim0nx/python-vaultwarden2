@@ -8,12 +8,21 @@ on:
 permissions:
   contents: read
 
+env:
+  # use uv-managed Python builds for every matrix version, never a system Python
+  UV_PYTHON_PREFERENCE: only-managed
+
 jobs:
   lint:
     runs-on: ubuntu-latest
+    container: ubuntu:24.04
     steps:
+      - name: system packages
+        run: apt-get update && apt-get install -y --no-install-recommends ca-certificates curl git
       - uses: actions/checkout@v7
-      - uses: astral-sh/setup-uv@v10
+      - run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+      - name: install uv
+        run: sh .github/scripts/install-uv.sh /usr/local/bin
       - run: uv sync --python 3.13
       - run: uv run ruff check
       - run: uv run ruff format --check
@@ -23,16 +32,22 @@ jobs:
 
   test:
     runs-on: ubuntu-latest
+    container: ubuntu:24.04
     strategy:
       fail-fast: false
       matrix:
         python: ["3.11", "3.12", "3.13", "3.14", "3.15"]
     steps:
+      - name: system packages
+        run: apt-get update && apt-get install -y --no-install-recommends ca-certificates curl git
       - uses: actions/checkout@v7
-      - uses: astral-sh/setup-uv@v10
+      - run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+      - name: install uv
+        run: sh .github/scripts/install-uv.sh /usr/local/bin
       - run: uv sync --python ${{ matrix.python }} --extra zstd --extra psl
       - run: uv run pytest -m "not integration" --cov --cov-report=term
 
+  # Runs on the Ubuntu VM (not in a container): it starts vaultwarden with docker compose.
   integration:
     runs-on: ubuntu-latest
     env:
@@ -41,7 +56,8 @@ jobs:
       VW_REQUIRE_SERVER: "1"
     steps:
       - uses: actions/checkout@v7
-      - uses: astral-sh/setup-uv@v10
+      - name: install uv
+        run: sh .github/scripts/install-uv.sh "$HOME/.local/bin"
       - run: uv sync --python 3.13 --extra zstd --extra psl
       - name: admin token for the throwaway test server
         run: |
