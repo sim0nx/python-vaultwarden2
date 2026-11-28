@@ -1,0 +1,51 @@
+name: Publish
+
+# Pushing a tag like v0.1.0a1 builds the package and uploads it to pypi.org.
+# The version comes from the tag (hatch-vcs). Upload uses PyPI trusted publishing (OIDC, no stored token):
+# register this workflow once on pypi.org as a trusted publisher
+# (owner sim0nx, repository python-vaultwarden2, workflow publish.yml, environment pypi).
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0  # hatch-vcs needs the tags
+      - uses: actions/setup-python@v7
+        id: python
+        with:
+          python-version: '3.13'
+      - name: Install uv
+        run: |
+          '${{ steps.python.outputs.python-path }}' -m pip install uv
+      - name: Build sdist and wheel
+        run: uv build
+      - uses: actions/upload-artifact@v7
+        with:
+          name: dist
+          path: dist/
+          if-no-files-found: error
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: pypi
+      url: https://pypi.org/project/python-vaultwarden2/
+    permissions:
+      id-token: write  # trusted publishing
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: dist
+          path: dist/
+      - uses: pypa/gh-action-pypi-publish@release/v1
