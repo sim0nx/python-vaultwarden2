@@ -49,6 +49,8 @@ _PARAMS = struct.Struct('>BBBIIB')
 MAX_MEMORY_KIB = 4 * 1024 * 1024
 """Refuse files asking for more than 4 GiB of Argon2 memory (protects against hostile headers)."""
 MAX_TIME_COST = 64
+MAX_LANES = 255
+"""The header stores the lane count in one byte."""
 
 
 class Compressor(Protocol):
@@ -117,7 +119,8 @@ class Argon2Params:
   """Cost of the passphrase key derivation (Argon2id).
 
   The defaults are RFC 9106's second recommended option. Raise them for long-term archives; every load of the
-  file pays the same cost.
+  file pays the same cost. Files are only written within the range they can be read back with: time cost 1-64,
+  lanes 1-255, memory from 8 KiB per lane up to 4 GiB.
 
   Attributes:
     time_cost: Passes over memory.
@@ -201,6 +204,19 @@ def _name_of(compressor: Compressor) -> str:
   return str(name).removeprefix('compression.')
 
 
+def _check_params(params: Argon2Params) -> None:
+  """Check Argon2id settings against the limits ``decrypt_dump`` accepts, so every written file can be read back.
+
+  Args:
+    params: The settings.
+
+  Raises:
+    CryptoError: A value is out of range: time cost 1-64, lanes 1-255, memory from 8 KiB per lane up to 4 GiB.
+  """
+  if not (1 <= params.time_cost <= MAX_TIME_COST and 1 <= params.lanes <= MAX_LANES and 8 * params.lanes <= params.memory_kib <= MAX_MEMORY_KIB):
+    raise CryptoError(f'Argon2 settings out of range ({params}): time cost 1-{MAX_TIME_COST}, lanes 1-{MAX_LANES}, memory 8 KiB per lane to 4 GiB')
+
+
 def _derive_key(passphrase: str, salt: bytes, params: Argon2Params) -> bytes:
   """Derive the file key from the passphrase with Argon2id.
 
@@ -243,7 +259,8 @@ def encrypt_dump(
     The complete file content.
 
   Raises:
-    CryptoError: The passphrase is empty.
+    CryptoError: The passphrase is empty, or ``argon2`` is outside the range ``decrypt_dump`` accepts (time cost
+      1-64, lanes 1-255, memory from 8 KiB per lane up to 4 GiB).
     VaultwardenError: The compressor name is longer than 255 bytes.
   """
   if compressor is None:
@@ -254,6 +271,7 @@ def encrypt_dump(
   if len(encoded_name) > 255:
     raise VaultwardenError('compressor name too long')
   params = argon2 or Argon2Params()
+  _check_params(params)
   salt, nonce = os.urandom(SALT_SIZE), os.urandom(NONCE_SIZE)
   header = (
     MAGIC
@@ -293,8 +311,10 @@ def decrypt_dump(blob: bytes, passphrase: str, *, compressor: Compressor | None 
   offset += _PARAMS.size
   if (version, cipher, kdf) != (FORMAT_VERSION, CIPHER_CHACHA20_POLY1305, KDF_ARGON2ID):
     raise CryptoError(f'unsupported dump format (version {version}, cipher {cipher}, kdf {kdf})')
-  if not (1 <= time_cost <= MAX_TIME_COST and 8 * lanes <= memory_kib <= MAX_MEMORY_KIB and lanes >= 1):
-    raise CryptoError('dump header has out-of-range KDF parameters')
+  try:
+    _check_params(Argon2Params(time_cost, memory_kib, lanes))
+  except CryptoError as e:
+    raise CryptoError('dump header has out-of-range KDF parameters') from e
   salt, nonce = blob[offset : offset + SALT_SIZE], blob[offset + SALT_SIZE : offset + SALT_SIZE + NONCE_SIZE]
   offset += SALT_SIZE + NONCE_SIZE
   if len(blob) <= offset:
@@ -332,7 +352,7 @@ def write_dump(
 
   Raises:
     FileExistsError: ``path`` exists already.
-    CryptoError: The passphrase is empty.
+    CryptoError: The passphrase is empty, or ``argon2`` is out of range.
   """
   blob = encrypt_dump(to_export_json(source).encode(), passphrase, compressor=compressor, compressor_name=compressor_name, argon2=argon2)
   fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)

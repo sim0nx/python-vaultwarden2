@@ -40,6 +40,8 @@ if TYPE_CHECKING:
 KEY_SIZE = 32
 IV_SIZE = 16
 MAC_SIZE = 32
+MIN_RSA_KEY_BITS = 2048
+"""Smallest RSA public key anything is encrypted to (account keys are 2048 bits)."""
 
 
 class KdfType(IntEnum):
@@ -598,7 +600,7 @@ def ssh_public_key_and_fingerprint(private_key: str) -> tuple[str, str]:
     ``(public_key, fingerprint)``: the OpenSSH public key line and the ``SHA256:...`` fingerprint.
 
   Raises:
-    CryptoError: The key cannot be parsed (encrypted or unsupported format).
+    CryptoError: The key cannot be parsed (encrypted or unsupported format), or is of a type SSH does not use.
   """
   try:
     key = serialization.load_ssh_private_key(private_key.encode(), password=None)
@@ -607,7 +609,10 @@ def ssh_public_key_and_fingerprint(private_key: str) -> tuple[str, str]:
       key = serialization.load_pem_private_key(private_key.encode(), password=None)  # type: ignore[assignment]
     except (ValueError, TypeError, UnsupportedAlgorithm) as e:
       raise CryptoError('cannot parse SSH private key (encrypted or unsupported format)') from e
-  public = key.public_key().public_bytes(serialization.Encoding.OpenSSH, serialization.PublicFormat.OpenSSH)
+  try:
+    public = key.public_key().public_bytes(serialization.Encoding.OpenSSH, serialization.PublicFormat.OpenSSH)
+  except (ValueError, TypeError, UnsupportedAlgorithm) as e:  # for example X448/X25519, which SSH does not use
+    raise CryptoError('this key type cannot be used as an SSH key') from e
   blob = base64.b64decode(public.split()[1])
   fingerprint = 'SHA256:' + base64.b64encode(hashlib.sha256(blob).digest()).decode().rstrip('=')
   return public.decode(), fingerprint
@@ -623,7 +628,8 @@ def load_public_key(public_key_b64: str) -> rsa.RSAPublicKey:
     The public key.
 
   Raises:
-    CryptoError: Not valid, or not an RSA key.
+    CryptoError: Not valid, not an RSA key, or shorter than 2048 bits (the size of every account key the
+      official apps and this library create): a shorter key would make whatever is encrypted to it easy to break.
   """
   try:
     key = serialization.load_der_public_key(base64.b64decode(public_key_b64))
@@ -631,4 +637,6 @@ def load_public_key(public_key_b64: str) -> rsa.RSAPublicKey:
     raise CryptoError('invalid public key') from e
   if not isinstance(key, rsa.RSAPublicKey):
     raise CryptoError('public key is not RSA')
+  if key.key_size < MIN_RSA_KEY_BITS:
+    raise CryptoError(f'public key has only {key.key_size} bits; at least {MIN_RSA_KEY_BITS} are required')
   return key

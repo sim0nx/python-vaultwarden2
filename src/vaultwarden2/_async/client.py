@@ -6,6 +6,7 @@ import functools
 from typing import TYPE_CHECKING
 
 from vaultwarden2 import _offload, dump
+from vaultwarden2.errors import CryptoError
 
 if TYPE_CHECKING:
   import os
@@ -82,6 +83,7 @@ class AsyncVaultwardenClient(_organizations_mod.AsyncOrganizationsMixin):
     *,
     compressor: Compressor | None = None,
     argon2: Argon2Params | None = None,
+    allow_incomplete: bool = False,
   ) -> None:
     """Write the personal vault to an encrypted, compressed backup file.
 
@@ -95,12 +97,19 @@ class AsyncVaultwardenClient(_organizations_mod.AsyncOrganizationsMixin):
       compressor: Compression module or object with ``compress``/``decompress`` (``gzip``, ``bz2``, ``lzma``,
         ...). Defaults to zstd when available, else lzma.
       argon2: Cost of the passphrase key derivation. Defaults to RFC 9106 parameters (64 MiB, 3 passes).
+      allow_incomplete: Write the file even if some objects cannot be decrypted (they are missing from it).
+        By default nothing is written then.
 
     Raises:
       FileExistsError: ``path`` exists already.
-      CryptoError: The passphrase is empty.
+      CryptoError: The passphrase is empty, ``argon2`` is out of range, or something in the vault cannot be
+        decrypted (and ``allow_incomplete`` is False); nothing was written.
     """
     vault = await self.sync(include_archived=True)  # a backup must not drop archived items
+    if vault.undecryptable and not allow_incomplete:
+      raise CryptoError(
+        f'cannot decrypt {", ".join(vault.undecryptable)}; the backup would be incomplete, nothing was written (pass allow_incomplete=True to write it anyway)'
+      )
     await _offload.arun_cpu(functools.partial(dump.write_dump, compressor=compressor, argon2=argon2), vault, path, passphrase)
 
   async def dump_organization(
@@ -124,7 +133,7 @@ class AsyncVaultwardenClient(_organizations_mod.AsyncOrganizationsMixin):
 
     Raises:
       FileExistsError: ``path`` exists already.
-      CryptoError: The passphrase is empty, or an item cannot be decrypted.
+      CryptoError: The passphrase is empty, ``argon2`` is out of range, or an item cannot be decrypted.
     """
     export = await self.export_organization(organization)
     await _offload.arun_cpu(functools.partial(dump.write_dump, compressor=compressor, argon2=argon2), export, path, passphrase)

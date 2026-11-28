@@ -27,7 +27,7 @@ if TYPE_CHECKING:
   from vaultwarden2.models import CollectionRef, GroupRef, ItemRef, MemberRef, OrganizationRef
 
 from . import vault as _vault_mod
-from .base import _collection_access, _collection_id, _item_id
+from .base import _collection_access, _collection_id, _item_id, _seg
 
 
 class AsyncOrganizationsMixin(_vault_mod.AsyncVaultMixin):
@@ -84,10 +84,10 @@ class AsyncOrganizationsMixin(_vault_mod.AsyncVaultMixin):
     """
     org_id = await self._resolve_organization(organization)
     if billing_email is None:
-      billing_email = JsonObject(await self.request('GET', f'/api/organizations/{org_id}')).get_str('billingEmail')
+      billing_email = JsonObject(await self.request('GET', f'/api/organizations/{_seg(org_id)}')).get_str('billingEmail')
       if not billing_email:
         raise UnsafeWriteError('the server did not return the billing email; pass billing_email= to avoid clearing it')
-    await self.request('PUT', f'/api/organizations/{org_id}', json={'name': name, 'billingEmail': billing_email})
+    await self.request('PUT', f'/api/organizations/{_seg(org_id)}', json={'name': name, 'billingEmail': billing_email})
 
   async def delete_organization(self, organization: OrganizationRef, password: str) -> None:
     """Delete an organization with all its items and collections. This cannot be undone.
@@ -101,7 +101,7 @@ class AsyncOrganizationsMixin(_vault_mod.AsyncVaultMixin):
       ApiError: Wrong password or not the owner.
     """
     org_id = await self._resolve_organization(organization)
-    await self.request('DELETE', f'/api/organizations/{org_id}', json={'masterPasswordHash': await self._password_hash(password)})
+    await self.request('DELETE', f'/api/organizations/{_seg(org_id)}', json={'masterPasswordHash': await self._password_hash(password)})
     self._require_keys().org_keys.pop(org_id, None)
 
   async def leave_organization(self, organization: OrganizationRef) -> None:
@@ -115,7 +115,7 @@ class AsyncOrganizationsMixin(_vault_mod.AsyncVaultMixin):
       ApiError: The server refused (for example the last owner cannot leave).
     """
     org_id = await self._resolve_organization(organization)
-    await self.request('POST', f'/api/organizations/{org_id}/leave')
+    await self.request('POST', f'/api/organizations/{_seg(org_id)}/leave')
     self._require_keys().org_keys.pop(org_id, None)
 
   async def organization_collections(self, organization: OrganizationRef) -> list[Collection]:
@@ -131,7 +131,7 @@ class AsyncOrganizationsMixin(_vault_mod.AsyncVaultMixin):
       VaultwardenError: The organization or a referenced member, group or collection was not found.
     """
     org_id = await self._resolve_organization(organization)
-    body = JsonObject(await self.request('GET', f'/api/organizations/{org_id}/collections'))
+    body = JsonObject(await self.request('GET', f'/api/organizations/{_seg(org_id)}/collections'))
     keys = self._require_keys()
     return [_core.decrypt_collection({**c.raw, 'organizationId': c.get_str('organizationId') or org_id}, keys) for c in body.objs('data')]
 
@@ -165,7 +165,7 @@ class AsyncOrganizationsMixin(_vault_mod.AsyncVaultMixin):
     org_key = self._org_key(org_id)
     users = [await self._member_access(org_id, member, access) for member, access in members]
     payload = {'name': _merge.verified_encrypt(name, org_key), 'externalId': external_id, 'groups': [], 'users': users}
-    body = await self.request('POST', f'/api/organizations/{org_id}/collections', json=payload)
+    body = await self.request('POST', f'/api/organizations/{_seg(org_id)}/collections', json=payload)
     return _core.decrypt_collection({**body, 'organizationId': org_id}, self._require_keys())
 
   async def rename_collection(self, collection: Collection, name: str) -> Collection:
@@ -183,15 +183,15 @@ class AsyncOrganizationsMixin(_vault_mod.AsyncVaultMixin):
         nothing was sent.
     """
     org_id = collection.organization_id
-    details = JsonObject(await self.request('GET', f'/api/organizations/{org_id}/collections/{collection.id}/details'))
-    users = await self.request('GET', f'/api/organizations/{org_id}/collections/{collection.id}/users')
+    details = JsonObject(await self.request('GET', f'/api/organizations/{_seg(org_id)}/collections/{_seg(collection.id)}/details'))
+    users = await self.request('GET', f'/api/organizations/{_seg(org_id)}/collections/{_seg(collection.id)}/users')
     payload = {
       'name': _merge.verified_encrypt(name, self._org_key(org_id)),
       'externalId': details.get_str('externalId'),
       'groups': _existing_list(details.get('groups'), "the collection's group access"),
       'users': _existing_list(users, "the collection's member access"),
     }
-    body = await self.request('PUT', f'/api/organizations/{org_id}/collections/{collection.id}', json=payload)
+    body = await self.request('PUT', f'/api/organizations/{_seg(org_id)}/collections/{_seg(collection.id)}', json=payload)
     return _core.decrypt_collection({**body, 'organizationId': org_id}, self._require_keys())
 
   async def delete_collection(self, collection: Collection) -> None:
@@ -200,7 +200,7 @@ class AsyncOrganizationsMixin(_vault_mod.AsyncVaultMixin):
     Args:
       collection: The collection.
     """
-    await self.request('DELETE', f'/api/organizations/{collection.organization_id}/collections/{collection.id}')
+    await self.request('DELETE', f'/api/organizations/{_seg(collection.organization_id)}/collections/{_seg(collection.id)}')
 
   async def organization_ciphers(self, organization: OrganizationRef) -> list[Cipher]:
     """All items of an organization (admin view), decrypted.
@@ -247,7 +247,7 @@ class AsyncOrganizationsMixin(_vault_mod.AsyncVaultMixin):
     body = await _offload.arun_cpu(_encode.encode_share, cipher, keys, self._user_id(), org_id)
     await _offload.arun_cpu(_merge.verify_new, body, keys, replace(cipher, organization_id=org_id))
     payload = {'cipher': body, 'collectionIds': [_collection_id(c) for c in collections]}
-    return _core.decrypt_cipher(await self.request('PUT', f'/api/ciphers/{cipher.id}/share', json=payload), keys)
+    return _core.decrypt_cipher(await self.request('PUT', f'/api/ciphers/{_seg(cipher.id)}/share', json=payload), keys)
 
   async def set_collections(self, item: ItemRef, collections: Sequence[CollectionRef]) -> Cipher:
     """Replace the collections an organization item belongs to.
@@ -265,7 +265,7 @@ class AsyncOrganizationsMixin(_vault_mod.AsyncVaultMixin):
     if not collections:
       raise UnsafeWriteError('an organization item needs at least one collection')
     item_id = _item_id(item)
-    await self.request('PUT', f'/api/ciphers/{item_id}/collections_v2', json={'collectionIds': [_collection_id(c) for c in collections]})
+    await self.request('PUT', f'/api/ciphers/{_seg(item_id)}/collections_v2', json={'collectionIds': [_collection_id(c) for c in collections]})
     return await self.get_cipher(item_id)
 
   async def members(self, organization: OrganizationRef) -> list[Member]:
@@ -278,7 +278,7 @@ class AsyncOrganizationsMixin(_vault_mod.AsyncVaultMixin):
       One entry per membership (including invited and revoked ones).
     """
     org_id = await self._resolve_organization(organization)
-    body = JsonObject(await self.request('GET', f'/api/organizations/{org_id}/users', params={'includeCollections': 'true'}))
+    body = JsonObject(await self.request('GET', f'/api/organizations/{_seg(org_id)}/users', params={'includeCollections': 'true'}))
     return [_core.parse_member(m.raw, org_id) for m in body.objs('data')]
 
   async def _resolve_member(self, org_id: str, member: MemberRef) -> Member:
@@ -348,7 +348,7 @@ class AsyncOrganizationsMixin(_vault_mod.AsyncVaultMixin):
       'collections': [_core.collection_access_payload(_collection_access(c)) for c in collections],
       'permissions': {},
     }
-    await self.request('POST', f'/api/organizations/{org_id}/users/invite', json=payload)
+    await self.request('POST', f'/api/organizations/{_seg(org_id)}/users/invite', json=payload)
 
   async def confirm_member(self, organization: OrganizationRef, member: MemberRef, *, expected_public_key: str | None = None) -> Member:
     """Confirm an accepted member: share the organization key with them.
@@ -368,6 +368,7 @@ class AsyncOrganizationsMixin(_vault_mod.AsyncVaultMixin):
     Raises:
       VaultwardenError: The member has no account yet, or the key does not match ``expected_public_key``
         (nothing was sent).
+      CryptoError: The member's public key is invalid or shorter than 2048 bits (nothing was sent).
     """
     org_id = await self._resolve_organization(organization)
     resolved = await self._resolve_member(org_id, member)
@@ -377,7 +378,7 @@ class AsyncOrganizationsMixin(_vault_mod.AsyncVaultMixin):
     if expected_public_key is not None and expected_public_key != public_b64:
       raise VaultwardenError('member public key does not match the expected key; not confirming')
     encrypted = crypto.rsa_encrypt(self._org_key(org_id).to_bytes(), crypto.load_public_key(public_b64))
-    await self.request('POST', f'/api/organizations/{org_id}/users/{resolved.id}/confirm', json={'key': str(encrypted)})
+    await self.request('POST', f'/api/organizations/{_seg(org_id)}/users/{_seg(resolved.id)}/confirm', json={'key': str(encrypted)})
     return await self._resolve_member(org_id, resolved.id)
 
   async def member_public_key(self, user_id: str) -> str:
@@ -392,7 +393,7 @@ class AsyncOrganizationsMixin(_vault_mod.AsyncVaultMixin):
     Raises:
       ApiError: No such user, or the server returned no key.
     """
-    key = JsonObject(await self.request('GET', f'/api/users/{user_id}/public-key')).get_str('publicKey')
+    key = JsonObject(await self.request('GET', f'/api/users/{_seg(user_id)}/public-key')).get_str('publicKey')
     if not key:
       raise ApiError(500, 'server returned no public key')
     return key
@@ -416,6 +417,9 @@ class AsyncOrganizationsMixin(_vault_mod.AsyncVaultMixin):
       role: The new role. None keeps the current one.
       collections: Collections, as objects or ids, or [CollectionAccess][vaultwarden2.models.CollectionAccess] entries
         to set read-only, hide-passwords or manage rights. None keeps the current access; an empty list removes all.
+        Keeping it reads the member's assignments collection by collection (one request per collection): the
+        member list hides them for members with access to all collections, but the server replaces them on
+        every member update.
       groups: The groups (objects, ids or unique names). None keeps the current groups.
 
     Returns:
@@ -429,7 +433,7 @@ class AsyncOrganizationsMixin(_vault_mod.AsyncVaultMixin):
     org_id = await self._resolve_organization(organization)
     current = await self._resolve_member(org_id, member)
     if collections is None:
-      current_access = _existing_list(JsonObject(current.raw).get('collections'), "the member's collection access")
+      current_access = await self._member_direct_access(org_id, current.id)
     else:
       current_access = [_core.collection_access_payload(_collection_access(c)) for c in collections]
     # vaultwarden reports every manager as "custom" (type 4); `permissions` is null when the member has no extra
@@ -444,8 +448,41 @@ class AsyncOrganizationsMixin(_vault_mod.AsyncVaultMixin):
       'groups': [await self._resolve_group(org_id, g) for g in groups] if groups is not None else await self._member_group_ids(org_id, current.id),
       'permissions': permissions if isinstance(permissions, dict) else {},
     }
-    await self.request('PUT', f'/api/organizations/{org_id}/users/{current.id}', json=payload)
+    await self.request('PUT', f'/api/organizations/{_seg(org_id)}/users/{_seg(current.id)}', json=payload)
     return await self._resolve_member(org_id, current.id)
+
+  async def _member_direct_access(self, org_id: str, member_id: str) -> list[dict[str, Any]]:
+    """A member's direct collection assignments as stored on the server, in the shape a member update sends.
+
+    The member list leaves them out for members with access to all collections (directly or through a group),
+    while the server deletes and re-creates them on every member update; so they are read per collection.
+
+    Args:
+      org_id: The organization id.
+      member_id: The membership id.
+
+    Returns:
+      The access entries.
+
+    Raises:
+      UnsafeWriteError: The server did not return a collection's member list.
+    """
+    body = JsonObject(await self.request('GET', f'/api/organizations/{_seg(org_id)}/collections'))
+    if not isinstance(body.get('data'), list):
+      raise UnsafeWriteError("the server did not return the organization's collections; not updating to avoid losing access")
+    result = []
+    for collection in body.objs('data'):
+      collection_id = collection.get_str('id')
+      if not collection_id:
+        raise UnsafeWriteError('the server returned a collection without id; not updating to avoid losing access')
+      users = _existing_list(
+        await self.request('GET', f'/api/organizations/{_seg(org_id)}/collections/{_seg(collection_id)}/users'), "the collection's member access"
+      )
+      for entry in users:
+        obj = JsonObject(entry)
+        if obj.get_str('id') == member_id:
+          result.append(_core.collection_access_payload(replace(_core.parse_collection_access(obj), id=collection_id)))
+    return result
 
   async def revoke_member(self, organization: OrganizationRef, member: MemberRef) -> None:
     """Revoke a member's access. The membership is kept and can be restored.
@@ -455,7 +492,7 @@ class AsyncOrganizationsMixin(_vault_mod.AsyncVaultMixin):
       member: The member, as [Member][vaultwarden2.models.Member], membership id or email address.
     """
     org_id = await self._resolve_organization(organization)
-    await self.request('PUT', f'/api/organizations/{org_id}/users/{(await self._resolve_member(org_id, member)).id}/revoke')
+    await self.request('PUT', f'/api/organizations/{_seg(org_id)}/users/{_seg((await self._resolve_member(org_id, member)).id)}/revoke')
 
   async def restore_member(self, organization: OrganizationRef, member: MemberRef) -> None:
     """Restore a revoked member.
@@ -465,7 +502,7 @@ class AsyncOrganizationsMixin(_vault_mod.AsyncVaultMixin):
       member: The member, as [Member][vaultwarden2.models.Member], membership id or email address.
     """
     org_id = await self._resolve_organization(organization)
-    await self.request('PUT', f'/api/organizations/{org_id}/users/{(await self._resolve_member(org_id, member)).id}/restore')
+    await self.request('PUT', f'/api/organizations/{_seg(org_id)}/users/{_seg((await self._resolve_member(org_id, member)).id)}/restore')
 
   async def remove_member(self, organization: OrganizationRef, member: MemberRef) -> None:
     """Remove a member from the organization.
@@ -475,7 +512,7 @@ class AsyncOrganizationsMixin(_vault_mod.AsyncVaultMixin):
       member: The member, as [Member][vaultwarden2.models.Member], membership id or email address.
     """
     org_id = await self._resolve_organization(organization)
-    await self.request('DELETE', f'/api/organizations/{org_id}/users/{(await self._resolve_member(org_id, member)).id}')
+    await self.request('DELETE', f'/api/organizations/{_seg(org_id)}/users/{_seg((await self._resolve_member(org_id, member)).id)}')
 
   async def _member_ids(self, org_id: str, members: Sequence[MemberRef] | None, *, status: int | None = None) -> list[str]:
     """Membership ids for member references, or all members with a given status.
@@ -535,6 +572,8 @@ class AsyncOrganizationsMixin(_vault_mod.AsyncVaultMixin):
       The confirmed membership ids.
 
     Raises:
+      UnsafeWriteError: The server returned no public key for a requested member; nothing was sent.
+      CryptoError: A public key is invalid or too short; nothing was sent.
       BulkOperationError: Some confirmations failed; the others were applied.
     """
     org_id = await self._resolve_organization(organization)
@@ -542,13 +581,15 @@ class AsyncOrganizationsMixin(_vault_mod.AsyncVaultMixin):
     if not ids:
       return []
     org_key = self._org_key(org_id)
-    body = JsonObject(await self.request('POST', f'/api/organizations/{org_id}/users/public-keys', json={'ids': ids}))
-    keys = [
-      {'id': entry.get_str('id'), 'key': str(crypto.rsa_encrypt(org_key.to_bytes(), crypto.load_public_key(entry.get_str('key') or '')))}
-      for entry in body.objs('data')
-    ]
-    self._bulk_result(await self.request('POST', f'/api/organizations/{org_id}/users/confirm', json={'keys': keys}))
-    return [k['id'] or '' for k in keys]
+    body = JsonObject(await self.request('POST', f'/api/organizations/{_seg(org_id)}/users/public-keys', json={'ids': ids}))
+    # Only the requested members, and each of them: the server silently leaves out unknown ids.
+    public_keys = {entry.get_str('id'): entry.get_str('key') for entry in body.objs('data') if entry.get_str('id') in ids}
+    missing = [i for i in ids if not public_keys.get(i)]
+    if missing:
+      raise UnsafeWriteError(f'the server returned no public key for {missing}; nothing was confirmed')
+    keys = [{'id': i, 'key': str(crypto.rsa_encrypt(org_key.to_bytes(), crypto.load_public_key(public_keys[i] or '')))} for i in ids]
+    self._bulk_result(await self.request('POST', f'/api/organizations/{_seg(org_id)}/users/confirm', json={'keys': keys}))
+    return ids
 
   async def remove_members(self, organization: OrganizationRef, members: Sequence[MemberRef]) -> None:
     """Remove several members.
@@ -562,7 +603,7 @@ class AsyncOrganizationsMixin(_vault_mod.AsyncVaultMixin):
     """
     org_id = await self._resolve_organization(organization)
     ids = await self._member_ids(org_id, members)
-    self._bulk_result(await self.request('DELETE', f'/api/organizations/{org_id}/users', json={'ids': ids}))
+    self._bulk_result(await self.request('DELETE', f'/api/organizations/{_seg(org_id)}/users', json={'ids': ids}))
 
   async def revoke_members(self, organization: OrganizationRef, members: Sequence[MemberRef]) -> None:
     """Revoke several members.
@@ -576,7 +617,7 @@ class AsyncOrganizationsMixin(_vault_mod.AsyncVaultMixin):
     """
     org_id = await self._resolve_organization(organization)
     ids = await self._member_ids(org_id, members)
-    self._bulk_result(await self.request('PUT', f'/api/organizations/{org_id}/users/revoke', json={'ids': ids}))
+    self._bulk_result(await self.request('PUT', f'/api/organizations/{_seg(org_id)}/users/revoke', json={'ids': ids}))
 
   async def restore_members(self, organization: OrganizationRef, members: Sequence[MemberRef]) -> None:
     """Restore several revoked members.
@@ -590,7 +631,7 @@ class AsyncOrganizationsMixin(_vault_mod.AsyncVaultMixin):
     """
     org_id = await self._resolve_organization(organization)
     ids = await self._member_ids(org_id, members)
-    self._bulk_result(await self.request('PUT', f'/api/organizations/{org_id}/users/restore', json={'ids': ids}))
+    self._bulk_result(await self.request('PUT', f'/api/organizations/{_seg(org_id)}/users/restore', json={'ids': ids}))
 
   async def groups(self, organization: OrganizationRef) -> list[Group]:
     """The groups of an organization with their collection access.
@@ -604,7 +645,7 @@ class AsyncOrganizationsMixin(_vault_mod.AsyncVaultMixin):
       The groups.
     """
     org_id = await self._resolve_organization(organization)
-    body = JsonObject(await self.request('GET', f'/api/organizations/{org_id}/groups/details'))
+    body = JsonObject(await self.request('GET', f'/api/organizations/{_seg(org_id)}/groups/details'))
     return [_core.parse_group(g.raw, org_id) for g in body.objs('data')]
 
   async def _resolve_group(self, org_id: str, group: GroupRef) -> str:
@@ -643,7 +684,7 @@ class AsyncOrganizationsMixin(_vault_mod.AsyncVaultMixin):
     Raises:
       UnsafeWriteError: The server did not return the member's groups.
     """
-    body = await self.request('GET', f'/api/organizations/{org_id}/users/{member_id}', params={'includeGroups': 'true'})
+    body = await self.request('GET', f'/api/organizations/{_seg(org_id)}/users/{_seg(member_id)}', params={'includeGroups': 'true'})
     return [g for g in _existing_list(JsonObject(body).get('groups'), "the member's groups") if isinstance(g, str)]
 
   async def group_members(self, organization: OrganizationRef, group: GroupRef) -> list[Member]:
@@ -674,7 +715,7 @@ class AsyncOrganizationsMixin(_vault_mod.AsyncVaultMixin):
     Raises:
       UnsafeWriteError: The server did not return the group's members.
     """
-    body = await self.request('GET', f'/api/organizations/{org_id}/groups/{group_id}/users')
+    body = await self.request('GET', f'/api/organizations/{_seg(org_id)}/groups/{_seg(group_id)}/users')
     return [i for i in _existing_list(body, "the group's members") if isinstance(i, str)]
 
   async def _group_payload(
@@ -684,6 +725,8 @@ class AsyncOrganizationsMixin(_vault_mod.AsyncVaultMixin):
     collections: Sequence[CollectionRef],
     members: Sequence[MemberRef],
     external_id: str | None,
+    *,
+    access_all: bool,
   ) -> dict[str, Any]:
     """Request body for creating or updating a group.
 
@@ -693,13 +736,14 @@ class AsyncOrganizationsMixin(_vault_mod.AsyncVaultMixin):
       collections: Collection references with access rights.
       members: Member references.
       external_id: The directory-sync identifier.
+      access_all: Give the group access to all collections.
 
     Returns:
       The request body.
     """
     return {
       'name': name,
-      'accessAll': False,
+      'accessAll': access_all,
       'externalId': external_id,
       'collections': [_core.collection_access_payload(_collection_access(c)) for c in collections],
       'users': await self._member_ids(org_id, members) if members else [],
@@ -731,8 +775,8 @@ class AsyncOrganizationsMixin(_vault_mod.AsyncVaultMixin):
       VaultwardenError: The organization or a referenced member, group or collection was not found.
     """
     org_id = await self._resolve_organization(organization)
-    payload = await self._group_payload(org_id, name, collections, members, external_id)
-    body = JsonObject(await self.request('POST', f'/api/organizations/{org_id}/groups', json=payload))
+    payload = await self._group_payload(org_id, name, collections, members, external_id, access_all=False)
+    body = JsonObject(await self.request('POST', f'/api/organizations/{_seg(org_id)}/groups', json=payload))
     return await self._get_group(org_id, body.get_str('id') or '')
 
   async def _get_group(self, org_id: str, group_id: str) -> Group:
@@ -745,7 +789,7 @@ class AsyncOrganizationsMixin(_vault_mod.AsyncVaultMixin):
     Returns:
       The group.
     """
-    return _core.parse_group(await self.request('GET', f'/api/organizations/{org_id}/groups/{group_id}/details'), org_id)
+    return _core.parse_group(await self.request('GET', f'/api/organizations/{_seg(org_id)}/groups/{_seg(group_id)}/details'), org_id)
 
   async def update_group(
     self,
@@ -755,8 +799,14 @@ class AsyncOrganizationsMixin(_vault_mod.AsyncVaultMixin):
     name: str | None = None,
     collections: Sequence[CollectionRef] | None = None,
     members: Sequence[MemberRef] | None = None,
+    access_all: bool = False,
   ) -> Group:
     """Change a group's name, collection access and/or members.
+
+    The server does not report whether a group has access to all collections, but every update sets it: to
+    ``access_all`` (False by default). The web vault does the same: its group requests carry no ``accessAll``,
+    which the server reads as False. Pass ``access_all=True`` for a group that must keep access to all
+    collections.
 
     Args:
       organization: The organization, as object, id or unique name.
@@ -765,6 +815,8 @@ class AsyncOrganizationsMixin(_vault_mod.AsyncVaultMixin):
       collections: Collections, as objects or ids, or [CollectionAccess][vaultwarden2.models.CollectionAccess] entries
         to set read-only, hide-passwords or manage rights. None keeps the current access.
       members: The members, each as object, membership id or email address. None keeps the current members.
+      access_all: Give the group access to all collections. The current setting cannot be read from the server,
+        so it is replaced by this value.
 
     Returns:
       The updated group.
@@ -781,8 +833,9 @@ class AsyncOrganizationsMixin(_vault_mod.AsyncVaultMixin):
       collections if collections is not None else _group_access(current),
       members if members is not None else await self._group_member_ids(org_id, current.id),
       current.external_id,
+      access_all=access_all,
     )
-    await self.request('PUT', f'/api/organizations/{org_id}/groups/{current.id}', json=payload)
+    await self.request('PUT', f'/api/organizations/{_seg(org_id)}/groups/{_seg(current.id)}', json=payload)
     return await self._get_group(org_id, current.id)
 
   async def delete_group(self, organization: OrganizationRef, group: GroupRef) -> None:
@@ -793,7 +846,7 @@ class AsyncOrganizationsMixin(_vault_mod.AsyncVaultMixin):
       group: The group, as object, id or unique name.
     """
     org_id = await self._resolve_organization(organization)
-    await self.request('DELETE', f'/api/organizations/{org_id}/groups/{await self._resolve_group(org_id, group)}')
+    await self.request('DELETE', f'/api/organizations/{_seg(org_id)}/groups/{_seg(await self._resolve_group(org_id, group))}')
 
   async def policies(self, organization: OrganizationRef) -> list[Policy]:
     """The policies configured for an organization.
@@ -805,7 +858,7 @@ class AsyncOrganizationsMixin(_vault_mod.AsyncVaultMixin):
       The configured policies; types that were never configured are not listed.
     """
     org_id = await self._resolve_organization(organization)
-    body = JsonObject(await self.request('GET', f'/api/organizations/{org_id}/policies'))
+    body = JsonObject(await self.request('GET', f'/api/organizations/{_seg(org_id)}/policies'))
     return [_core.parse_policy(p.raw) for p in body.objs('data')]
 
   async def set_policy(
@@ -830,7 +883,9 @@ class AsyncOrganizationsMixin(_vault_mod.AsyncVaultMixin):
       ApiError: The server refused (for example a policy that requires another one first).
     """
     org_id = await self._resolve_organization(organization)
-    body = await self.request('PUT', f'/api/organizations/{org_id}/policies/{int(policy_type)}', json={'policy': {'enabled': enabled, 'data': data}})
+    body = await self.request(
+      'PUT', f'/api/organizations/{_seg(org_id)}/policies/{_seg(int(policy_type))}', json={'policy': {'enabled': enabled, 'data': data}}
+    )
     return _core.parse_policy(body)
 
   async def organization_api_key(self, organization: OrganizationRef, password: str, *, rotate: bool = False) -> tuple[str, str]:
@@ -849,7 +904,9 @@ class AsyncOrganizationsMixin(_vault_mod.AsyncVaultMixin):
     """
     org_id = await self._resolve_organization(organization)
     endpoint = 'rotate-api-key' if rotate else 'api-key'
-    body = JsonObject(await self.request('POST', f'/api/organizations/{org_id}/{endpoint}', json={'masterPasswordHash': await self._password_hash(password)}))
+    body = JsonObject(
+      await self.request('POST', f'/api/organizations/{_seg(org_id)}/{endpoint}', json={'masterPasswordHash': await self._password_hash(password)})
+    )
     secret = body.get_str('apiKey')
     if not secret:
       raise ApiError(500, 'server returned no apiKey')
@@ -871,7 +928,7 @@ class AsyncOrganizationsMixin(_vault_mod.AsyncVaultMixin):
       CryptoError: An item cannot be decrypted.
     """
     org_id = await self._resolve_organization(organization)
-    body = JsonObject(await self.request('GET', f'/api/organizations/{org_id}/export'))
+    body = JsonObject(await self.request('GET', f'/api/organizations/{_seg(org_id)}/export'))
     keys = self._require_keys()
     collections = tuple(_core.decrypt_collection({**c.raw, 'organizationId': c.get_str('organizationId') or org_id}, keys) for c in body.objs('collections'))
     ciphers = await _offload.arun_cpu(_core.decrypt_ciphers, [c.raw for c in body.objs('ciphers')], keys)

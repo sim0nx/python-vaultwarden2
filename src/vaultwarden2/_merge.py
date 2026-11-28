@@ -21,7 +21,7 @@ from enum import IntEnum
 from typing import TYPE_CHECKING, Any
 
 from vaultwarden2 import crypto
-from vaultwarden2._core import IDENTITY_FIELDS, cipher_key, decrypt_cipher
+from vaultwarden2._core import IDENTITY_FIELDS, TYPE_OBJECT_KEYS, cipher_key, decrypt_cipher
 from vaultwarden2._encode import PASSWORD_HISTORY_SIZE, _encode_generic, format_date
 from vaultwarden2._json import JsonObject
 from vaultwarden2.crypto import SymmetricKey
@@ -391,6 +391,11 @@ def plan_update(edited: Cipher, current_raw: dict[str, Any], keys: UserKeys, use
   for attr, hint in (('id', ''), ('type', ''), ('organization_id', ' (use move_to_organization)')):
     if canon(getattr(edited, attr)) != canon(getattr(current, attr)) or canon(getattr(edited, attr)) != canon(getattr(original, attr)):
       raise UnsafeWriteError(f'{attr} cannot be changed by an update{hint}')
+  type_key = TYPE_OBJECT_KEYS.get(current.type) if isinstance(current.type, CipherType) else None
+  if type_key is not None and not isinstance(_get_path(current_raw, (type_key,)), dict):
+    # The server hid the stored type data (see decrypt_cipher). Every update sends the whole type object and the
+    # server stores it as sent, so any write would replace data this library has not seen.
+    raise UnsafeWriteError(f"the server did not return the item's {type_key} data (it considers it invalid); refusing to overwrite it")
   if strict and JsonObject(edited.raw).get('revisionDate') != JsonObject(current_raw).get('revisionDate'):
     raise ConflictError('the item changed on the server since it was read (strict mode)')
 

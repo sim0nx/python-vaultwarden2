@@ -2,7 +2,8 @@
 
 All models are frozen dataclasses: change them with ``dataclasses.replace``. Enum-typed attributes hold the enum
 member when the server value is known and the plain int otherwise, so new server-side values never break reading.
-Secrets (passwords, card numbers, private keys, TOTP seeds, hidden fields) are left out of ``repr()``.
+Secrets (passwords, notes, card numbers, private keys, TOTP seeds, hidden fields, attachment download addresses) are
+left out of ``repr()``.
 """
 
 from __future__ import annotations
@@ -395,7 +396,7 @@ class Attachment:
   id: str
   file_name: str | None
   size: int | None = None
-  url: str | None = None
+  url: str | None = field(default=None, repr=False)  # carries a download token
   key: str | None = field(default=None, repr=False)
 
 
@@ -441,7 +442,7 @@ class Cipher:
   type: CipherType | int
   name: str | None
   id: str = ''
-  notes: str | None = None
+  notes: str | None = field(default=None, repr=False)  # secure notes keep their secrets here
   organization_id: str | None = None
   folder_id: str | None = None
   favorite: bool = False

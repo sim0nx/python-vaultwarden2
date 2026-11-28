@@ -17,7 +17,7 @@ from vaultwarden2._json import JsonObject
 from vaultwarden2.errors import AuthenticationError, UnsafeWriteError, VaultwardenError
 from vaultwarden2.models import AdminMembership, AdminOrganization, AdminUser, MemberStatus, OrganizationUserType
 
-from .base import DEFAULT_TIMEOUT, _body, _warn_if_plaintext
+from .base import DEFAULT_TIMEOUT, _body, _check_path, _seg, _warn_if_plaintext
 
 if TYPE_CHECKING:
   from collections.abc import Mapping
@@ -221,9 +221,11 @@ class AsyncVaultwardenAdmin:
       The decoded response.
 
     Raises:
+      VaultwardenError: ``path`` contains a ``.`` or ``..`` segment; nothing was sent.
       AuthenticationError: The session was rejected even after logging in again.
       ApiError: Any other non-2xx answer.
     """
+    _check_path(path)
     for attempt in range(2):
       if not self._logged_in:
         async with self._login_lock:
@@ -280,8 +282,8 @@ class AsyncVaultwardenAdmin:
     if isinstance(user, AdminUser):
       user = user.id
     if '@' in user:
-      return parse_admin_user(await self._request('GET', f'/users/by-mail/{user}'))
-    return parse_admin_user(await self._request('GET', f'/users/{user}'))
+      return parse_admin_user(await self._request('GET', f'/users/by-mail/{_seg(user)}'))
+    return parse_admin_user(await self._request('GET', f'/users/{_seg(user)}'))
 
   async def _user_id(self, user: AdminUserRef) -> str:
     """Turn a user reference into an id.
@@ -321,7 +323,7 @@ class AsyncVaultwardenAdmin:
     Raises:
       ApiError: No such user, or the user already finished the registration.
     """
-    await self._post(f'/users/{await self._user_id(user)}/invite/resend')
+    await self._post(f'/users/{_seg(await self._user_id(user))}/invite/resend')
 
   async def disable_user(self, user: AdminUserRef) -> None:
     """Block a user from logging in. All data is kept; undo with ``enable_user``.
@@ -331,7 +333,7 @@ class AsyncVaultwardenAdmin:
     Args:
       user: The user, as [AdminUser][vaultwarden2.models.AdminUser], user id or email address.
     """
-    await self._post(f'/users/{await self._user_id(user)}/disable')
+    await self._post(f'/users/{_seg(await self._user_id(user))}/disable')
 
   async def enable_user(self, user: AdminUserRef) -> None:
     """Allow a disabled user to log in again.
@@ -339,7 +341,7 @@ class AsyncVaultwardenAdmin:
     Args:
       user: The user, as [AdminUser][vaultwarden2.models.AdminUser], user id or email address.
     """
-    await self._post(f'/users/{await self._user_id(user)}/enable')
+    await self._post(f'/users/{_seg(await self._user_id(user))}/enable')
 
   async def deauthorize_user(self, user: AdminUserRef) -> None:
     """Log a user out of every device and remove all their devices from the device list.
@@ -347,7 +349,7 @@ class AsyncVaultwardenAdmin:
     Args:
       user: The user, as [AdminUser][vaultwarden2.models.AdminUser], user id or email address.
     """
-    await self._post(f'/users/{await self._user_id(user)}/deauth')
+    await self._post(f'/users/{_seg(await self._user_id(user))}/deauth')
 
   async def remove_two_factor(self, user: AdminUserRef) -> None:
     """Remove all two-step login methods of a user, for example after a lost authenticator.
@@ -357,7 +359,7 @@ class AsyncVaultwardenAdmin:
     Args:
       user: The user, as [AdminUser][vaultwarden2.models.AdminUser], user id or email address.
     """
-    await self._post(f'/users/{await self._user_id(user)}/remove-2fa')
+    await self._post(f'/users/{_seg(await self._user_id(user))}/remove-2fa')
 
   async def delete_user(self, user: AdminUserRef) -> None:
     """Delete a user and all their personal data. This cannot be undone.
@@ -365,7 +367,7 @@ class AsyncVaultwardenAdmin:
     Args:
       user: The user, as [AdminUser][vaultwarden2.models.AdminUser], user id or email address.
     """
-    await self._post(f'/users/{await self._user_id(user)}/delete')
+    await self._post(f'/users/{_seg(await self._user_id(user))}/delete')
 
   async def set_organization_role(self, user: AdminUserRef, organization: AdminOrganizationRef, role: OrganizationUserType) -> None:
     """Change a user's role in an organization.
@@ -432,7 +434,7 @@ class AsyncVaultwardenAdmin:
     Raises:
       VaultwardenError: The organization was not found or the name is ambiguous.
     """
-    await self._post(f'/organizations/{await self._organization_id(organization)}/delete')
+    await self._post(f'/organizations/{_seg(await self._organization_id(organization))}/delete')
 
   # ------------------------------------------------------------ server
 

@@ -153,3 +153,27 @@ def test_encrypted_dumps(team: tuple[VaultwardenClient, list[tuple[VaultwardenCl
   assert [(i['name'], i['notes']) for i in personal['items']] == [('My note', 'private')]
   org_dump = load_dump(tmp_path / 'org.vwdump', 'backup passphrase')
   assert [i['login']['password'] for i in org_dump['items']] == ['p']
+
+
+def test_member_update_keeps_direct_access_hidden_by_an_access_all_group(
+  team: tuple[VaultwardenClient, list[tuple[VaultwardenClient, str]]],
+) -> None:
+  owner, others = team
+  alice, alice_email = others[0]
+  org = owner.create_organization('Acme')
+  ops, dev = owner.create_collection(org, 'Ops'), owner.create_collection(org, 'Dev')
+  owner.create_note('Ops note', 'o', organization=org, collections=[ops])
+  owner.create_note('Dev note', 'd', organization=org, collections=[dev])
+  owner.invite(org, alice_email, collections=[CollectionAccess(id=ops.id, read_only=True)])
+  owner.confirm_members(org)
+
+  group = owner.create_group(org, 'Everyone', members=[alice_email])
+  owner.update_group(org, group, members=[alice_email], access_all=True)
+  assert {c.name for c in alice.sync().ciphers} == {'Ops note', 'Dev note'}
+  # The member list now hides Alice's direct assignment, but the server would delete it on the next update.
+  assert next(m for m in owner.members(org) if m.email == alice_email).collections == ()
+
+  owner.update_member(org, alice_email, groups=[])  # leaves the group; collections=None keeps direct access
+  member = next(m for m in owner.members(org) if m.email == alice_email)
+  assert [(c.id, c.read_only) for c in member.collections] == [(ops.id, True)]
+  assert [c.name for c in alice.sync().ciphers] == ['Ops note']

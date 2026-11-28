@@ -8,13 +8,14 @@ from __future__ import annotations
 import time
 import warnings
 from typing import TYPE_CHECKING, Any, Self
+from urllib.parse import quote
 
 import httpx2
 
 from vaultwarden2 import _core, _offload, crypto
 from vaultwarden2._core import Device, UserKeys
 from vaultwarden2._json import JsonObject
-from vaultwarden2.errors import AuthenticationError, InsecureTransportWarning, NotUnlockedError
+from vaultwarden2.errors import ApiError, AuthenticationError, InsecureTransportWarning, NotUnlockedError, VaultwardenError
 from vaultwarden2.models import (
   Cipher,
   CollectionAccess,
@@ -45,6 +46,29 @@ def _body(response: httpx2.Response) -> Any:
     return response.json()
   except ValueError:
     return response.text
+
+
+def _api_body(response: httpx2.Response) -> Any:
+  """Decode the body of a successful API response, which must be JSON (or empty).
+
+  A non-JSON answer (for example the HTML login page of a proxy in front of the server) is an error: read as
+  JSON it would look like an empty result.
+
+  Args:
+    response: The HTTP response.
+
+  Returns:
+    The decoded JSON value, or None for an empty body.
+
+  Raises:
+    ApiError: The body is not JSON.
+  """
+  if not response.content:
+    return None
+  try:
+    return response.json()
+  except ValueError:
+    raise ApiError(response.status_code, 'the server answered with non-JSON content (a proxy or login page in front of vaultwarden?)') from None
 
 
 class AsyncClientBase:
@@ -246,14 +270,16 @@ class AsyncClientBase:
       files: Multipart files, in the format httpx2 accepts.
 
     Returns:
-      The decoded JSON body, the text for non-JSON responses, or None for an empty response.
+      The decoded JSON body, or None for an empty response.
 
     Raises:
+      VaultwardenError: ``path`` contains a ``.`` or ``..`` segment; nothing was sent.
       NotUnlockedError: Nobody is logged in.
       AuthenticationError: The session was rejected and could not be renewed.
       RateLimitError: The server answered HTTP 429.
-      ApiError: Any other non-2xx answer.
+      ApiError: Any other non-2xx answer, or a successful answer that is not JSON.
     """
+    _check_path(path)
     token = await self._ensure_token()
     response = await self._http.request(method, path, json=json, params=params, files=files, headers=self._headers(Authorization=f'Bearer {token}'))
     if response.status_code == httpx2.codes.UNAUTHORIZED and (self._refresh_token or self._api_key) and _replayable(files):
@@ -262,9 +288,8 @@ class AsyncClientBase:
           await self._refresh_unlocked()
       token = self._access_token or token
       response = await self._http.request(method, path, json=json, params=params, files=files, headers=self._headers(Authorization=f'Bearer {token}'))
-    body = _body(response)
-    _core.raise_for_status(response.status_code, body)
-    return body
+    _core.raise_for_status(response.status_code, _body(response))
+    return _api_body(response)
 
   async def alive(self) -> bool:
     """Check whether the server is up (``/alive``). Needs no login.
@@ -400,6 +425,37 @@ def _warn_if_plaintext(base_url: str) -> None:
   url = httpx2.URL(base_url)
   if url.scheme == 'http' and url.host not in {'localhost', '127.0.0.1', '::1'} and not url.host.endswith('.localhost'):
     warnings.warn(f'{base_url} uses plain HTTP; use HTTPS for anything but local testing', InsecureTransportWarning, stacklevel=3)
+
+
+def _seg(value: object) -> str:
+  """Escape one URL path segment (an id or email), so it cannot change which endpoint a request goes to.
+
+  Args:
+    value: The id or other value.
+
+  Returns:
+    The percent-encoded segment (``/``, ``?``, ``#`` and ``%`` included).
+
+  Raises:
+    VaultwardenError: The value is empty, ``.`` or ``..``.
+  """
+  text = str(value)
+  if text in {'', '.', '..'}:
+    raise VaultwardenError(f'invalid id {text!r} for a request path')
+  return quote(text, safe='@')
+
+
+def _check_path(path: str) -> None:
+  """Refuse request paths with ``.`` or ``..`` segments: the HTTP client resolves them to another endpoint.
+
+  Args:
+    path: The request path.
+
+  Raises:
+    VaultwardenError: The path has a dot segment.
+  """
+  if any(part in {'.', '..'} for part in path.split('?', 1)[0].split('/')):
+    raise VaultwardenError(f'request path {path!r} contains a "." or ".." segment')
 
 
 def _replayable(files: Any) -> bool:

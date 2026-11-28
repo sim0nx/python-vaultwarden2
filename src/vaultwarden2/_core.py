@@ -119,8 +119,8 @@ class TokenResponse:
     data: The full response (keys and KDF information).
   """
 
-  access_token: str
-  refresh_token: str | None
+  access_token: str = field(repr=False)
+  refresh_token: str | None = field(repr=False)
   expires_in: float
   data: JsonObject
 
@@ -374,7 +374,7 @@ def parse_token_response(status_code: int, body: Any) -> TokenResponse:
   obj = JsonObject(body)
   if status_code != 200:
     if 'TwoFactorProviders' in obj:
-      providers = [int(p) for p in obj.strs('TwoFactorProviders') if p.isdigit()]
+      providers = [int(p) for p in obj.strs('TwoFactorProviders') if p.isascii() and p.isdigit()]
       if not providers:
         providers = [p for p in (obj.get('TwoFactorProviders') or []) if isinstance(p, int)]
       raise TwoFactorRequiredError(providers)
@@ -716,6 +716,10 @@ def _ssh_key(obj: JsonObject, key: SymmetricKey) -> SshKey:
   )
 
 
+TYPE_OBJECT_KEYS = {CipherType.LOGIN: 'login', CipherType.CARD: 'card', CipherType.IDENTITY: 'identity', CipherType.SSH_KEY: 'sshKey'}
+"""JSON key of the type data of each modelled item type that must carry one (secure notes are always filled in)."""
+
+
 def decrypt_cipher(raw: Any, keys: UserKeys) -> Cipher:
   """Decrypt one item.
 
@@ -738,6 +742,11 @@ def decrypt_cipher(raw: Any, keys: UserKeys) -> Cipher:
     raise CryptoError('cipher without id')
   key = cipher_key(obj, keys)
   ctype = _enum(CipherType, obj.get_int('type'), obj.path)
+  type_key = TYPE_OBJECT_KEYS.get(ctype) if isinstance(ctype, CipherType) else None
+  if type_key is not None and obj.get(type_key) is None:
+    # vaultwarden answers null for type data it considers invalid (an SSH key with an empty field), so the stored
+    # data is unknown here; recorded as an issue so that no update overwrites it.
+    obj.issue(type_key, 'missing (the server hides type data it considers invalid)')
   login = card = identity = ssh_key = None
   secure_note_type = None
   data: dict[str, Any] = {}
@@ -959,7 +968,7 @@ def collection_access_payload(access: CollectionAccess) -> dict[str, Any]:
   return {'id': access.id, 'readOnly': access.read_only, 'hidePasswords': access.hide_passwords, 'manage': access.manage}
 
 
-def _access(obj: JsonObject) -> CollectionAccess:
+def parse_collection_access(obj: JsonObject) -> CollectionAccess:
   """Parse a collection access entry.
 
   Args:
@@ -989,7 +998,7 @@ def parse_group(raw: Any, organization_id: str) -> Group:
     organization_id=organization_id,
     name=obj.get_str('name') or '',
     external_id=obj.get_str('externalId'),
-    collections=tuple(_access(c) for c in obj.objs('collections')),
+    collections=tuple(parse_collection_access(c) for c in obj.objs('collections')),
     raw=obj.raw,
   )
 
@@ -1066,7 +1075,7 @@ def _decrypt_each(kind: str, source: list[JsonObject], decrypt: Callable[[Any, U
   for raw in source:
     try:
       result.append(decrypt(raw.raw, keys))
-    except CryptoError as e:
+    except (CryptoError, ValueError, TypeError) as e:  # one malformed object must not hide all the others
       log.warning('cannot decrypt %s %s: %s', kind, raw.get_str('id') or '?', e)
       failed.append(raw.get_str('id') or '?')
   return result

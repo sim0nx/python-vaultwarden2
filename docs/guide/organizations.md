@@ -67,6 +67,10 @@ vw.update_group(org, g, members=['alice@example.org', 'bob@example.org'])
 vw.group_members(org, g); vw.groups(org); vw.delete_group(org, g)
 ```
 
+The server does not report whether a group has access to all collections, and every group update sets it:
+`update_group` sends `access_all=False` unless you pass `access_all=True`. The web vault does the same:
+its group requests carry no `accessAll`, which the server reads as false.
+
 ## Policies and the organization API key
 
 ```python

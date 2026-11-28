@@ -19,7 +19,7 @@ from vaultwarden2._json import JsonObject
 from vaultwarden2.errors import AuthenticationError, UnsafeWriteError, VaultwardenError
 from vaultwarden2.models import AdminMembership, AdminOrganization, AdminUser, MemberStatus, OrganizationUserType
 
-from .base import DEFAULT_TIMEOUT, _body, _warn_if_plaintext
+from .base import DEFAULT_TIMEOUT, _body, _check_path, _seg, _warn_if_plaintext
 
 if TYPE_CHECKING:
   from collections.abc import Mapping
@@ -223,9 +223,11 @@ class VaultwardenAdmin:
       The decoded response.
 
     Raises:
+      VaultwardenError: ``path`` contains a ``.`` or ``..`` segment; nothing was sent.
       AuthenticationError: The session was rejected even after logging in again.
       ApiError: Any other non-2xx answer.
     """
+    _check_path(path)
     for attempt in range(2):
       if not self._logged_in:
         with self._login_lock:
@@ -282,8 +284,8 @@ class VaultwardenAdmin:
     if isinstance(user, AdminUser):
       user = user.id
     if '@' in user:
-      return parse_admin_user(self._request('GET', f'/users/by-mail/{user}'))
-    return parse_admin_user(self._request('GET', f'/users/{user}'))
+      return parse_admin_user(self._request('GET', f'/users/by-mail/{_seg(user)}'))
+    return parse_admin_user(self._request('GET', f'/users/{_seg(user)}'))
 
   def _user_id(self, user: AdminUserRef) -> str:
     """Turn a user reference into an id.
@@ -323,7 +325,7 @@ class VaultwardenAdmin:
     Raises:
       ApiError: No such user, or the user already finished the registration.
     """
-    self._post(f'/users/{self._user_id(user)}/invite/resend')
+    self._post(f'/users/{_seg(self._user_id(user))}/invite/resend')
 
   def disable_user(self, user: AdminUserRef) -> None:
     """Block a user from logging in. All data is kept; undo with ``enable_user``.
@@ -333,7 +335,7 @@ class VaultwardenAdmin:
     Args:
       user: The user, as [AdminUser][vaultwarden2.models.AdminUser], user id or email address.
     """
-    self._post(f'/users/{self._user_id(user)}/disable')
+    self._post(f'/users/{_seg(self._user_id(user))}/disable')
 
   def enable_user(self, user: AdminUserRef) -> None:
     """Allow a disabled user to log in again.
@@ -341,7 +343,7 @@ class VaultwardenAdmin:
     Args:
       user: The user, as [AdminUser][vaultwarden2.models.AdminUser], user id or email address.
     """
-    self._post(f'/users/{self._user_id(user)}/enable')
+    self._post(f'/users/{_seg(self._user_id(user))}/enable')
 
   def deauthorize_user(self, user: AdminUserRef) -> None:
     """Log a user out of every device and remove all their devices from the device list.
@@ -349,7 +351,7 @@ class VaultwardenAdmin:
     Args:
       user: The user, as [AdminUser][vaultwarden2.models.AdminUser], user id or email address.
     """
-    self._post(f'/users/{self._user_id(user)}/deauth')
+    self._post(f'/users/{_seg(self._user_id(user))}/deauth')
 
   def remove_two_factor(self, user: AdminUserRef) -> None:
     """Remove all two-step login methods of a user, for example after a lost authenticator.
@@ -359,7 +361,7 @@ class VaultwardenAdmin:
     Args:
       user: The user, as [AdminUser][vaultwarden2.models.AdminUser], user id or email address.
     """
-    self._post(f'/users/{self._user_id(user)}/remove-2fa')
+    self._post(f'/users/{_seg(self._user_id(user))}/remove-2fa')
 
   def delete_user(self, user: AdminUserRef) -> None:
     """Delete a user and all their personal data. This cannot be undone.
@@ -367,7 +369,7 @@ class VaultwardenAdmin:
     Args:
       user: The user, as [AdminUser][vaultwarden2.models.AdminUser], user id or email address.
     """
-    self._post(f'/users/{self._user_id(user)}/delete')
+    self._post(f'/users/{_seg(self._user_id(user))}/delete')
 
   def set_organization_role(self, user: AdminUserRef, organization: AdminOrganizationRef, role: OrganizationUserType) -> None:
     """Change a user's role in an organization.
@@ -434,7 +436,7 @@ class VaultwardenAdmin:
     Raises:
       VaultwardenError: The organization was not found or the name is ambiguous.
     """
-    self._post(f'/organizations/{self._organization_id(organization)}/delete')
+    self._post(f'/organizations/{_seg(self._organization_id(organization))}/delete')
 
   # ------------------------------------------------------------ server
 

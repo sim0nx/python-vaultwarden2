@@ -185,10 +185,11 @@ def totp_code(seed: str | TotpSpec, at: datetime | float | None = None) -> TotpC
     at: The moment to compute the code for: a timezone-aware datetime or a Unix timestamp. Defaults to now.
 
   Returns:
-    The code with its remaining validity.
+    The code with its remaining validity. For a period too long to end on a representable date, ``valid_until``
+    is the largest date.
 
   Raises:
-    TotpError: The seed is malformed or unsupported, or ``at`` is a naive datetime.
+    TotpError: The seed is malformed or unsupported, ``at`` is a naive datetime, or the time is before 1970.
 
   Example:
     ```python
@@ -199,6 +200,8 @@ def totp_code(seed: str | TotpSpec, at: datetime | float | None = None) -> TotpC
   spec = seed if isinstance(seed, TotpSpec) else parse_totp(seed)
   now = _timestamp(at)
   counter = math.floor(now / spec.period)
+  if not 0 <= counter < 2**64:
+    raise TotpError('time out of range for a TOTP code (before 1970 or too far in the future)')
   digest = hmac.digest(spec.secret, struct.pack('>Q', counter), _DIGESTS[spec.algorithm])
   offset = digest[-1] & 0x0F
   value = struct.unpack('>I', digest[offset : offset + 4])[0] & 0x7FFFFFFF
@@ -211,4 +214,8 @@ def totp_code(seed: str | TotpSpec, at: datetime | float | None = None) -> TotpC
   else:
     code = str(value % 10**spec.digits).zfill(spec.digits)
   end = (counter + 1) * spec.period
-  return TotpCode(code=code, period=spec.period, remaining=max(1, math.ceil(end - now)), valid_until=datetime.fromtimestamp(end, UTC))
+  try:
+    valid_until = datetime.fromtimestamp(end, UTC)
+  except (OverflowError, ValueError, OSError):  # a huge period from the seed: the code itself is still right
+    valid_until = datetime.max.replace(tzinfo=UTC)
+  return TotpCode(code=code, period=spec.period, remaining=max(1, math.ceil(end - now)), valid_until=valid_until)

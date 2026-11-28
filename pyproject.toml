@@ -28,6 +28,8 @@ dependencies = [
   "httpx2>=2.16",
   "anyio>=4.16",
   "cryptography>=50",
+  # Regular-expression URI match rules from vault data run with a timeout (the stdlib re module has none).
+  "regex>=2024.11.6",
 ]
 dynamic = ["version"]
 
@@ -54,6 +56,7 @@ docs = [
 ]
 dev = [
   "mypy>=2.4",
+  "types-regex>=2024.11.6",
   "ruff>=0.17",
   "prek>=0.5.12",
   "unasyncd>=0.10",

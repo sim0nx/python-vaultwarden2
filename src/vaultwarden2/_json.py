@@ -12,8 +12,12 @@ to touch fields with recorded issues.
 
 from __future__ import annotations
 
+import re
 from datetime import datetime
 from typing import Any
+
+_INT_TEXT = re.compile(r'-?[0-9]{1,18}')
+"""Numeric strings accepted as integers: ASCII digits only, short enough never to fail ``int()``."""
 
 
 class JsonObject:
@@ -118,7 +122,7 @@ class JsonObject:
     return self._typed(key, str, 'a string')  # type: ignore[no-any-return]
 
   def get_int(self, key: str) -> int | None:
-    """An integer value; numeric strings are accepted.
+    """An integer value; numeric strings (ASCII digits, at most 18) are accepted.
 
     Args:
       key: The key.
@@ -127,7 +131,7 @@ class JsonObject:
       The integer, or None if absent or not an integer (recorded as issue).
     """
     v = self.get(key)
-    if isinstance(v, str) and v.strip().lstrip('-').isdigit():
+    if isinstance(v, str) and _INT_TEXT.fullmatch(v.strip()):
       return int(v)
     return self._typed(key, int, 'an integer')  # type: ignore[no-any-return]
 

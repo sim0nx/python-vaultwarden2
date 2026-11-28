@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import functools
 from dataclasses import replace
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from vaultwarden2 import _core, _encode, _merge, _offload, crypto
 from vaultwarden2 import search as _search
@@ -34,7 +34,7 @@ if TYPE_CHECKING:
   from vaultwarden2.models import CollectionRef, FolderRef, ItemRef, OrganizationRef, Profile, Vault
 
 from . import account as _account_mod
-from .base import _collection_id, _item_id
+from .base import _collection_id, _item_id, _seg
 
 
 class AsyncVaultMixin(_account_mod.AsyncAccountMixin):
@@ -62,6 +62,9 @@ class AsyncVaultMixin(_account_mod.AsyncAccountMixin):
     Returns:
       Profile, folders, items (personal and organization), collections and organizations.
 
+    Raises:
+      ApiError: The server's answer is not a vault (for example a proxy page), so it is not reported as empty.
+
     Example:
       ```python
       vault = await vw.sync()
@@ -72,6 +75,8 @@ class AsyncVaultMixin(_account_mod.AsyncAccountMixin):
     """
     keys = self._require_keys()
     body = await self.request('GET', '/api/sync', params={'excludeDomains': 'true'})
+    if not isinstance(body, dict) or not isinstance(JsonObject(body).get('ciphers'), list):
+      raise ApiError(200, 'the sync response has no item list; refusing to report an empty vault')
     vault = await _offload.arun_cpu(_core.decrypt_vault, body, keys)
     self._profile = JsonObject(vault.profile.raw)
     if include_archived:
@@ -100,7 +105,7 @@ class AsyncVaultMixin(_account_mod.AsyncAccountMixin):
     Raises:
       ApiError: No such folder.
     """
-    return _core.decrypt_folder(await self.request('GET', f'/api/folders/{folder_id}'), self._require_keys())
+    return _core.decrypt_folder(await self.request('GET', f'/api/folders/{_seg(folder_id)}'), self._require_keys())
 
   async def ciphers(self, *, include_archived: bool = False) -> list[Cipher]:
     """All items (personal and organization), decrypted.
@@ -168,7 +173,7 @@ class AsyncVaultMixin(_account_mod.AsyncAccountMixin):
       ApiError: No such item, or no access to it.
       CryptoError: The item cannot be decrypted.
     """
-    return _core.decrypt_cipher(await self.request('GET', f'/api/ciphers/{cipher_id}'), self._require_keys())
+    return _core.decrypt_cipher(await self.request('GET', f'/api/ciphers/{_seg(cipher_id)}'), self._require_keys())
 
   async def organizations(self) -> list[Organization]:
     """The organizations the user is a member of.
@@ -322,11 +327,11 @@ class AsyncVaultMixin(_account_mod.AsyncAccountMixin):
     if not cipher.id:
       raise VaultwardenError('cipher has no id; use create_cipher() for new items')
     keys = self._require_keys()
-    current = await self.request('GET', f'/api/ciphers/{cipher.id}')
+    current = await self.request('GET', f'/api/ciphers/{_seg(cipher.id)}')
     body = await _offload.arun_cpu(functools.partial(_merge.plan_update, strict=strict), cipher, current, keys, self._user_id())
     if body is None:
       return _core.decrypt_cipher(current, keys)
-    return _core.decrypt_cipher(await self.request('PUT', f'/api/ciphers/{cipher.id}', json=body), keys)
+    return _core.decrypt_cipher(await self.request('PUT', f'/api/ciphers/{_seg(cipher.id)}', json=body), keys)
 
   async def _partial_update(self, item: ItemRef, *, folder_id: str | None, favorite: bool | None) -> Cipher:
     """Change folder and favorite without re-encrypting anything (works for read-only organization items too).
@@ -344,7 +349,7 @@ class AsyncVaultMixin(_account_mod.AsyncAccountMixin):
       'folderId': folder_id if folder_id is not None else current.folder_id,
       'favorite': favorite if favorite is not None else current.favorite,
     }
-    return _core.decrypt_cipher(await self.request('PUT', f'/api/ciphers/{current.id}/partial', json=body), self._require_keys())
+    return _core.decrypt_cipher(await self.request('PUT', f'/api/ciphers/{_seg(current.id)}/partial', json=body), self._require_keys())
 
   async def trash(self, item: ItemRef) -> None:
     """Move an item to the trash. It can be restored with [restore][vaultwarden2.AsyncVaultwardenClient.restore].
@@ -355,7 +360,7 @@ class AsyncVaultMixin(_account_mod.AsyncAccountMixin):
     Raises:
       ApiError: No such item, or no permission to delete it.
     """
-    await self.request('PUT', f'/api/ciphers/{_item_id(item)}/delete')
+    await self.request('PUT', f'/api/ciphers/{_seg(_item_id(item))}/delete')
 
   async def restore(self, item: ItemRef) -> Cipher:
     """Restore an item from the trash.
@@ -369,7 +374,7 @@ class AsyncVaultMixin(_account_mod.AsyncAccountMixin):
     Raises:
       ApiError: No such item in the trash.
     """
-    return _core.decrypt_cipher(await self.request('PUT', f'/api/ciphers/{_item_id(item)}/restore'), self._require_keys())
+    return _core.decrypt_cipher(await self.request('PUT', f'/api/ciphers/{_seg(_item_id(item))}/restore'), self._require_keys())
 
   async def delete(self, item: ItemRef) -> None:
     """Delete an item permanently, without the trash. This cannot be undone.
@@ -380,7 +385,7 @@ class AsyncVaultMixin(_account_mod.AsyncAccountMixin):
     Raises:
       ApiError: No such item, or no permission to delete it.
     """
-    await self.request('DELETE', f'/api/ciphers/{_item_id(item)}')
+    await self.request('DELETE', f'/api/ciphers/{_seg(_item_id(item))}')
 
   async def archive(self, item: ItemRef) -> Cipher:
     """Archive an item: it is kept, but hidden from normal listings and searches.
@@ -394,7 +399,7 @@ class AsyncVaultMixin(_account_mod.AsyncAccountMixin):
     Raises:
       ApiError: No such item.
     """
-    return _core.decrypt_cipher(await self.request('PUT', f'/api/ciphers/{_item_id(item)}/archive'), self._require_keys())
+    return _core.decrypt_cipher(await self.request('PUT', f'/api/ciphers/{_seg(_item_id(item))}/archive'), self._require_keys())
 
   async def unarchive(self, item: ItemRef) -> Cipher:
     """Bring an archived item back to normal listings.
@@ -408,7 +413,7 @@ class AsyncVaultMixin(_account_mod.AsyncAccountMixin):
     Raises:
       ApiError: No such item.
     """
-    return _core.decrypt_cipher(await self.request('PUT', f'/api/ciphers/{_item_id(item)}/unarchive'), self._require_keys())
+    return _core.decrypt_cipher(await self.request('PUT', f'/api/ciphers/{_seg(_item_id(item))}/unarchive'), self._require_keys())
 
   # ------------------------------------------------------------ bulk operations (reversible only)
 
@@ -479,12 +484,12 @@ class AsyncVaultMixin(_account_mod.AsyncAccountMixin):
     """Restore several items from the trash, all or nothing.
 
     Args:
-      items: The items, as objects or ids. All of them must be in the trash.
+      items: The items, as objects or ids. All of them must be in the trash and none read-only.
 
     Raises:
       UnsafeWriteError: An item failed the check; nothing was changed.
     """
-    ids = await self._validated_ids(items, 'restore', lambda c: None if c.is_deleted else 'not in the trash')
+    ids = await self._validated_ids(items, 'restore', lambda c: 'not in the trash' if not c.is_deleted else None if c.edit else 'read-only')
     if ids:
       await self.request('PUT', '/api/ciphers/restore', json={'ids': ids})
 
@@ -546,7 +551,7 @@ class AsyncVaultMixin(_account_mod.AsyncAccountMixin):
     """
     keys = self._require_keys()
     folder_id = await self._resolve_folder(folder)
-    body = await self.request('PUT', f'/api/folders/{folder_id}', json={'name': _merge.verified_encrypt(name, keys.user_key)})
+    body = await self.request('PUT', f'/api/folders/{_seg(folder_id)}', json={'name': _merge.verified_encrypt(name, keys.user_key)})
     return _core.decrypt_folder(body, keys)
 
   async def delete_folder(self, folder: FolderRef) -> None:
@@ -561,13 +566,13 @@ class AsyncVaultMixin(_account_mod.AsyncAccountMixin):
       VaultwardenError: The folder was not found or the name is ambiguous.
     """
     folder_id = await self._resolve_folder(folder)
-    await self.request('DELETE', f'/api/folders/{folder_id}')
+    await self.request('DELETE', f'/api/folders/{_seg(folder_id)}')
 
   async def add_attachment(self, item: ItemRef, file_name: str, data: bytes) -> Cipher:
     """Encrypt a file and attach it to an item.
 
-    The file gets its own key; key, name and content are checked before upload. If the upload fails, the
-    half-created attachment record is removed again.
+    The file gets its own key; key, name and content are checked before upload. If the upload fails for any
+    reason (including timeouts and connection errors), the half-created attachment record is removed again.
 
     Args:
       item: The item, as object or id.
@@ -584,20 +589,20 @@ class AsyncVaultMixin(_account_mod.AsyncAccountMixin):
     keys = self._require_keys()
     cipher = await self._resolve_cipher(item)
     item_key = _core.cipher_key(JsonObject(cipher.raw), keys)
-    attachment_key = SymmetricKey.generate()
-    encrypted = crypto.encrypt_buffer(data, attachment_key)
-    request = _encode.encode_attachment_request(file_name, len(encrypted), attachment_key, item_key)
-    _merge.verify_attachment(request, encrypted, data, file_name, item_key)
-    meta = JsonObject(await self.request('POST', f'/api/ciphers/{cipher.id}/attachment/v2', json=request))
+    request, encrypted = await _offload.arun_cpu(_prepare_attachment, data, file_name, item_key)
+    meta = JsonObject(await self.request('POST', f'/api/ciphers/{_seg(cipher.id)}/attachment/v2', json=request))
     attachment_id = meta.get_str('attachmentId')
     if not attachment_id:
       raise ApiError(500, 'server returned no attachmentId')
     try:
       await self.request(
-        'POST', f'/api/ciphers/{cipher.id}/attachment/{attachment_id}', files={'data': (request['fileName'], encrypted, 'application/octet-stream')}
+        'POST', f'/api/ciphers/{_seg(cipher.id)}/attachment/{_seg(attachment_id)}', files={'data': (request['fileName'], encrypted, 'application/octet-stream')}
       )
-    except VaultwardenError:
-      await self.request('DELETE', f'/api/ciphers/{cipher.id}/attachment/{attachment_id}')
+    except Exception:  # also timeouts and connection errors: never leave an attachment record without its file
+      try:
+        await self.request('DELETE', f'/api/ciphers/{_seg(cipher.id)}/attachment/{_seg(attachment_id)}')
+      except Exception:  # noqa: BLE001 - the upload error is the one to report
+        _core.log.warning('could not remove the incomplete attachment %s of item %s', attachment_id, cipher.id)
       raise
     return await self.get_cipher(cipher.id)
 
@@ -618,7 +623,7 @@ class AsyncVaultMixin(_account_mod.AsyncAccountMixin):
     keys = self._require_keys()
     cipher = await self._resolve_cipher(item)
     attachment_id = attachment.id if isinstance(attachment, Attachment) else attachment
-    meta = JsonObject(await self.request('GET', f'/api/ciphers/{cipher.id}/attachment/{attachment_id}'))
+    meta = JsonObject(await self.request('GET', f'/api/ciphers/{_seg(cipher.id)}/attachment/{_seg(attachment_id)}'))
     url = meta.get_str('url')
     if not url:
       raise ApiError(500, 'server returned no attachment url')
@@ -627,7 +632,7 @@ class AsyncVaultMixin(_account_mod.AsyncAccountMixin):
     item_key = _core.cipher_key(JsonObject(cipher.raw), keys)
     enc_key = meta.get_str('key')
     attachment_key = SymmetricKey.from_bytes(crypto.decrypt(enc_key, item_key)) if enc_key else item_key
-    return crypto.decrypt_buffer(response.content, attachment_key)
+    return await _offload.arun_cpu(crypto.decrypt_buffer, response.content, attachment_key)
 
   async def delete_attachment(self, item: ItemRef, attachment: Attachment | str) -> None:
     """Delete an attachment permanently.
@@ -640,7 +645,7 @@ class AsyncVaultMixin(_account_mod.AsyncAccountMixin):
       ApiError: No such attachment.
     """
     attachment_id = attachment.id if isinstance(attachment, Attachment) else attachment
-    await self.request('DELETE', f'/api/ciphers/{_item_id(item)}/attachment/{attachment_id}')
+    await self.request('DELETE', f'/api/ciphers/{_seg(_item_id(item))}/attachment/{_seg(attachment_id)}')
 
   async def _create(
     self,
@@ -955,7 +960,7 @@ class AsyncVaultMixin(_account_mod.AsyncAccountMixin):
     folder_id = await self._resolve_folder(folder)
     current = await self._resolve_cipher(item)
     body = {'folderId': folder_id, 'favorite': current.favorite}
-    return _core.decrypt_cipher(await self.request('PUT', f'/api/ciphers/{current.id}/partial', json=body), self._require_keys())
+    return _core.decrypt_cipher(await self.request('PUT', f'/api/ciphers/{_seg(current.id)}/partial', json=body), self._require_keys())
 
   async def set_favorite(self, item: ItemRef, favorite: bool = True) -> Cipher:
     """Mark or unmark an item as favorite. Nothing is re-encrypted.
@@ -968,3 +973,21 @@ class AsyncVaultMixin(_account_mod.AsyncAccountMixin):
       The updated item.
     """
     return await self._partial_update(item, folder_id=None, favorite=favorite)
+
+
+def _prepare_attachment(data: bytes, file_name: str, item_key: SymmetricKey) -> tuple[dict[str, Any], bytes]:
+  """Encrypt a file for upload and check that key, name and content decrypt back (CPU-heavy for large files).
+
+  Args:
+    data: The file content.
+    file_name: The file name.
+    item_key: The key of the item the file is attached to.
+
+  Returns:
+    ``(request, encrypted)``: the attachment request body and the encrypted file.
+  """
+  attachment_key = SymmetricKey.generate()
+  encrypted = crypto.encrypt_buffer(data, attachment_key)
+  request = _encode.encode_attachment_request(file_name, len(encrypted), attachment_key, item_key)
+  _merge.verify_attachment(request, encrypted, data, file_name, item_key)
+  return request, encrypted

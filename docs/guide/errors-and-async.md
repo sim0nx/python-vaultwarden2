@@ -60,7 +60,8 @@ refresh. The sync client is generated from the async one, so both behave identic
 
 `request()` sends an authenticated call to any API path and returns the decoded JSON. It refreshes the access
 token like every other method, but does no encryption or decryption: request bodies and responses are as the
-server sends and expects them, with encrypted values left encrypted.
+server sends and expects them, with encrypted values left encrypted. A successful answer that is not JSON
+(for example a proxy's login page) raises `ApiError`, and paths with `.` or `..` segments are refused.
 
 ```python
 data = vw.request('GET', '/api/folders')

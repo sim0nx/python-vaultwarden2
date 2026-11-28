@@ -14,9 +14,10 @@ from __future__ import annotations
 import functools
 import ipaddress
 import logging
-import re
 from typing import TYPE_CHECKING, Literal
 from urllib.parse import urlsplit
+
+import regex
 
 from vaultwarden2.models import UriMatch
 
@@ -28,6 +29,9 @@ if TYPE_CHECKING:
 log = logging.getLogger('vaultwarden2')
 
 SearchMode = Literal['host', 'autofill']
+
+REGEX_TIMEOUT = 0.1
+"""Seconds one regular-expression match rule may take against one URL; slower rules count as no match."""
 
 
 def _visible(cipher: Cipher, include_archived: bool, include_deleted: bool) -> bool:
@@ -72,22 +76,49 @@ def search(ciphers: Iterable[Cipher], query: str, *, include_archived: bool = Fa
 
 
 def _parse(uri: str) -> tuple[str, str]:
-  """Split a stored or looked-up URI into host and full URL. URIs without scheme are read as ``http://``.
+  r"""Split a stored or looked-up URI into host and full URL. URIs without scheme are read as ``http://``.
+
+  For web addresses a backslash counts as ``/``, as in browsers: ``https://evil.example\@good.example/`` is a
+  page on ``evil.example`` (Python's URL parser alone would say ``good.example``).
 
   Args:
     uri: The URI.
 
   Returns:
-    ``(host[:port] lowercased, full URL)``; the host is empty if it cannot be parsed.
+    ``(host[:port] lowercased, full URL)``; IPv6 hosts are in brackets (``[2001:db8::1]:8443``). The host is
+    empty if it cannot be parsed.
   """
   url = uri if '://' in uri else f'http://{uri}'
+  scheme, sep, rest = url.partition('://')
+  if scheme.lower() in _SPECIAL_SCHEMES:
+    url = scheme + sep + rest.replace('\\', '/')
   try:
     parts = urlsplit(url)
     host = (parts.hostname or '').lower()
     port = parts.port
   except ValueError:
     return '', url
+  if ':' in host:
+    host = f'[{host}]'
   return (f'{host}:{port}' if port else host), url
+
+
+_SPECIAL_SCHEMES = {'http', 'https', 'ws', 'wss', 'ftp', 'file'}
+r"""Schemes whose URLs browsers parse with ``\`` as path separator (WHATWG "special" schemes)."""
+
+
+def _host_only(host: str) -> str:
+  """The host part of ``host[:port]``, also for IPv6 hosts.
+
+  Args:
+    host: ``name``, ``name:port``, ``[v6]``, ``[v6]:port`` or a bare IPv6 address.
+
+  Returns:
+    The host without port (IPv6 in brackets if it was given in brackets).
+  """
+  if host.startswith('['):
+    return host[: host.index(']') + 1] if ']' in host else host
+  return host.split(':', maxsplit=1)[0] if host.count(':') == 1 else host
 
 
 @functools.cache
@@ -119,7 +150,7 @@ def base_domain(host: str) -> str:
     The registrable domain (``login.example.co.uk`` -> ``example.co.uk``); the host itself for IP addresses,
     ``localhost`` and unknown suffixes.
   """
-  name = host.rsplit(':', 1)[0] if host.count(':') == 1 else host
+  name = _host_only(host)
   try:
     ipaddress.ip_address(name.strip('[]'))
   except ValueError:
@@ -144,7 +175,7 @@ def _matches(stored: str, match: UriMatch | int | None, target_host: str, target
   stored_host, stored_url = _parse(stored)
   rule = UriMatch.DOMAIN if match is None else match
   if rule == UriMatch.DOMAIN:
-    return bool(stored_host) and base_domain(stored_host.split(':')[0]) == base_domain(target_host.split(':', maxsplit=1)[0])
+    return bool(stored_host) and base_domain(_host_only(stored_host)) == base_domain(_host_only(target_host))
   if rule == UriMatch.HOST:
     return bool(stored_host) and stored_host == target_host
   if rule == UriMatch.STARTS_WITH:
@@ -157,6 +188,10 @@ def _matches(stored: str, match: UriMatch | int | None, target_host: str, target
 def _regex_match(pattern: str, url: str) -> bool:
   """Match a stored regular expression; invalid expressions never match.
 
+  Match rules come from vault data, which other organization members can write, so a crafted expression must
+  not hang the client: matching stops after ``REGEX_TIMEOUT`` seconds and counts as no match (logged, without the
+  expression, which is vault data).
+
   Args:
     pattern: The regular expression.
     url: The URL to test.
@@ -165,8 +200,11 @@ def _regex_match(pattern: str, url: str) -> bool:
     True on a match.
   """
   try:
-    return re.search(pattern, url, re.IGNORECASE) is not None
-  except re.error:
+    return regex.search(pattern, url, regex.IGNORECASE, timeout=REGEX_TIMEOUT) is not None
+  except regex.error:
+    return False
+  except TimeoutError:
+    log.warning('a regular-expression URI match rule took longer than %s s and was treated as no match', REGEX_TIMEOUT)
     return False
 
 

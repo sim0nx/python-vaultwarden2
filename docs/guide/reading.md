@@ -87,6 +87,12 @@ change that default in their client settings, and organizations by policy; this 
 changes). Base-domain matching needs the `psl` extra; without it, hosts are compared exactly and a warning is
 logged.
 
+Lookups read URLs the way browsers do where Python's URL parser differs: a backslash counts as `/` in web
+addresses, so `https://evil.example\@github.com/` is a page on `evil.example` and finds no GitHub login.
+Regular-expression rules come from vault data that other organization members may write, so each one may take
+at most 0.1 seconds per URL (`vaultwarden2.search.REGEX_TIMEOUT`); a slower rule counts as no match and a warning
+is logged.
+
 ## Data the library cannot interpret
 
 If the server returns something unexpected (a field of the wrong type, an item in an unknown encryption

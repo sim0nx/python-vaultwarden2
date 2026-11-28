@@ -29,5 +29,9 @@ data = load_dump('acme.vwdump', passphrase)                 # back to the JSON e
   `compress()`/`decompress()` works: `vw.dump_vault(path, passphrase, compressor=gzip)`.
 - Files are created with mode `0600` and never overwrite an existing file.
 - The passphrase is the only protection: use a long one.
+- `dump_vault` writes nothing if anything in the vault cannot be decrypted, since the backup would be
+  incomplete; pass `allow_incomplete=True` to write it anyway. `dump_organization` fails the same way.
+- Custom `Argon2Params` must stay within the range the file can be read back with (time cost 1-64, lanes
+  1-255, memory from 8 KiB per lane up to 4 GiB); others are refused before anything is written.
 
 Lower-level functions for bytes instead of files: `vaultwarden2.dump.encrypt_dump` / `decrypt_dump`.
