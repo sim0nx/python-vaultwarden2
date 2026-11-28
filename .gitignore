@@ -1,0 +1,32 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.venv/
+# Library: dependencies are resolved by the user, no lockfile
+uv.lock
+
+# Tooling caches
+.mypy_cache/
+.ruff_cache/
+.pytest_cache/
+.unasyncd_cache/
+.coverage
+coverage.xml
+htmlcov/
+
+# Docs
+site/
+
+# Local settings and secrets
+.env
+.env.*
+!.env_sample
+keys/
+*.pem
+*.key
+*.crt
+*.pgp
+*.gpg

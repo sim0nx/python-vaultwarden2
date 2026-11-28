@@ -1,0 +1,31 @@
+# Throwaway vaultwarden for integration tests. Never put secrets here: values come from .env
+# (copy .env_sample). Data lives in tmpfs, so every `docker compose up` starts with an empty server.
+services:
+  vaultwarden:
+    image: quay.io/vaultwarden/server:latest-alpine
+    ports:
+      - "127.0.0.1:${VW_PORT:-8080}:80"
+    environment:
+      DOMAIN: "http://127.0.0.1:${VW_PORT:-8080}"
+      SIGNUPS_ALLOWED: "true"
+      SIGNUPS_VERIFY: "false"
+      INVITATIONS_ALLOWED: "true"
+      WEB_VAULT_ENABLED: "false"
+      ADMIN_TOKEN: "${VW_ADMIN_TOKEN:?set VW_ADMIN_TOKEN in .env}"
+      LOG_LEVEL: "warn"
+      ORG_GROUPS_ENABLED: "true"
+      # Tests hit login, prelogin/register and admin endpoints many times per minute;
+      # the defaults (10 / 50 / 3 per 60-300 s) would trip.
+      LOGIN_RATELIMIT_SECONDS: "1"
+      LOGIN_RATELIMIT_MAX_BURST: "65535"
+      UNAUTHENTICATED_RATELIMIT_SECONDS: "1"
+      UNAUTHENTICATED_RATELIMIT_MAX_BURST: "65535"
+      ADMIN_RATELIMIT_SECONDS: "1"
+      ADMIN_RATELIMIT_MAX_BURST: "65535"
+    tmpfs:
+      - /data
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:80/alive"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
