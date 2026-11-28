@@ -1,5 +1,10 @@
 # python-vaultwarden2
 
+[![Tests](https://github.com/sim0nx/python-vaultwarden2/actions/workflows/ci.yml/badge.svg)](https://github.com/sim0nx/python-vaultwarden2/actions/workflows/ci.yml)
+[![PyPI](https://img.shields.io/pypi/v/python-vaultwarden2)](https://pypi.org/project/python-vaultwarden2/)
+[![Python versions](https://img.shields.io/pypi/pyversions/python-vaultwarden2)](https://pypi.org/project/python-vaultwarden2/)
+[![Documentation](https://readthedocs.org/projects/python-vaultwarden2/badge/?version=latest)](https://python-vaultwarden2.readthedocs.io/en/latest/)
+
 Python client library for [Vaultwarden](https://github.com/dani-garcia/vaultwarden), the self-hosted password manager server.
 
 Goal: everything a user can do in the web vault, programmatically, with both a sync and an async API.
