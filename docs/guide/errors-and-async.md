@@ -55,3 +55,13 @@ anyio.run(main)
 It works with asyncio and trio (through anyio; trio checked with trio 0.35). CPU-heavy work (key derivation, bulk decryption, backups)
 runs in worker threads so the event loop stays responsive, and concurrent requests share a single token
 refresh. The sync client is generated from the async one, so both behave identically.
+
+## Endpoints not wrapped yet
+
+`request()` sends an authenticated call to any API path and returns the decoded JSON. It refreshes the access
+token like every other method, but does no encryption or decryption: request bodies and responses are as the
+server sends and expects them, with encrypted values left encrypted.
+
+```python
+data = vw.request('GET', '/api/folders')
+```

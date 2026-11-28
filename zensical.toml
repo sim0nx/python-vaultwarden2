@@ -25,6 +25,7 @@ nav = [
     { "Search" = "reference/search.md" },
     { "Export and backups" = "reference/export.md" },
   ] },
+  { "Development" = "development.md" },
 ]
 
 # Light / dark mode: follows the system setting, with a toggle in the header (as in zensical's own template).

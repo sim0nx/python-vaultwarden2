@@ -41,6 +41,11 @@ psl = ["publicsuffixlist>=1.0"]
 file = "README.md"
 content-type = "text/markdown"
 
+[project.urls]
+Homepage = "https://github.com/sim0nx/python-vaultwarden2"
+Repository = "https://github.com/sim0nx/python-vaultwarden2"
+Issues = "https://github.com/sim0nx/python-vaultwarden2/issues"
+
 [dependency-groups]
 docs = [
   "mkdocstrings[python]>=1.0",

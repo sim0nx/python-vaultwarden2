@@ -52,5 +52,4 @@ server. This library follows their behaviour (encryption, TOTP codes, URI matchi
 readable there.
 
 This project is independent: it is not associated with the Vaultwarden project or with Bitwarden, Inc.
-"Bitwarden" is a trademark of Bitwarden, Inc.; it is named only where needed to identify the export format or
-protocol details.
+"Bitwarden" is a trademark of Bitwarden, Inc.
