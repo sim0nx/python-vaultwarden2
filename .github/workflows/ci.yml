@@ -1,50 +1,50 @@
-name: CI
+name: Tests
 
 on:
   push:
-    branches: [main]
+    branches:
+      - main
   pull_request:
+    branches:
+      - main
+  workflow_dispatch:
 
 permissions:
   contents: read
 
-env:
-  # use uv-managed Python builds for every matrix version, never a system Python
-  UV_PYTHON_PREFERENCE: only-managed
-
 jobs:
   lint:
     runs-on: ubuntu-latest
-    container: ubuntu:24.04
     steps:
-      - name: system packages
-        run: apt-get update && apt-get install -y --no-install-recommends ca-certificates curl git
       - uses: actions/checkout@v7
-      - run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
-      - name: install uv
-        run: sh .github/scripts/install-uv.sh /usr/local/bin
-      - run: uv sync --python 3.13
-      - run: uv run ruff check
-      - run: uv run ruff format --check
-      - run: uv run mypy
-      - name: sync client is up to date
-        run: uv run unasyncd --check
+      - uses: actions/setup-python@v7
+        id: python
+        with:
+          python-version: '3.13'
+      - name: Install dependencies
+        run: |
+          '${{ steps.python.outputs.python-path }}' -m pip install uv
+          uv sync --group dev --group docs --extra zstd --extra psl --python '${{ steps.python.outputs.python-path }}'
+      - name: prek (file checks, unasyncd, ruff, pydoclint, mypy)
+        # hooks that modify files (formatters, fixers) fail the run, so the diff is shown
+        run: uv run --no-sync prek run --all-files --show-diff-on-failure
 
   test:
     runs-on: ubuntu-latest
-    container: ubuntu:24.04
     strategy:
       fail-fast: false
       matrix:
         python: ["3.11", "3.12", "3.13", "3.14", "3.15"]
     steps:
-      - name: system packages
-        run: apt-get update && apt-get install -y --no-install-recommends ca-certificates curl git
       - uses: actions/checkout@v7
-      - run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
-      - name: install uv
-        run: sh .github/scripts/install-uv.sh /usr/local/bin
-      - run: uv sync --python ${{ matrix.python }} --extra zstd --extra psl
+      - uses: actions/setup-python@v7
+        id: python
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Install dependencies
+        run: |
+          '${{ steps.python.outputs.python-path }}' -m pip install uv
+          uv sync --group dev --group docs --extra zstd --extra psl --python '${{ steps.python.outputs.python-path }}'
       - run: uv run pytest -m "not integration" --cov --cov-report=term
 
   # Runs on the Ubuntu VM (not in a container): it starts vaultwarden with docker compose.
@@ -56,9 +56,14 @@ jobs:
       VW_REQUIRE_SERVER: "1"
     steps:
       - uses: actions/checkout@v7
-      - name: install uv
-        run: sh .github/scripts/install-uv.sh "$HOME/.local/bin"
-      - run: uv sync --python 3.13 --extra zstd --extra psl
+      - uses: actions/setup-python@v7
+        id: python
+        with:
+          python-version: '3.13'
+      - name: Install dependencies
+        run: |
+          '${{ steps.python.outputs.python-path }}' -m pip install uv
+          uv sync --group dev --group docs --extra zstd --extra psl --python '${{ steps.python.outputs.python-path }}'
       - name: admin token for the throwaway test server
         run: |
           token="$(openssl rand -hex 32)"
