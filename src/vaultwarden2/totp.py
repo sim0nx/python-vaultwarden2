@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 Georges Toth
+# SPDX-License-Identifier: Apache-2.0
+
 """Time-based one-time passwords (RFC 6238) from the seeds stored in login items.
 
 Accepted seeds, as in the official apps:

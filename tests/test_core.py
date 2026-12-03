@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 Georges Toth
+# SPDX-License-Identifier: Apache-2.0
+
 """Sans-IO core tests: response parsing and vault decryption with synthetic data."""
 
 from __future__ import annotations
@@ -194,7 +197,7 @@ def test_models_repr_hides_raw() -> None:
     (KdfParams.argon2id(iterations=11), False),
   ],
 )
-def test_validate_kdf(kdf: KdfParams, ok: bool) -> None:
+def test_validate_kdf(kdf: KdfParams, *, ok: bool) -> None:
   if ok:
     _core.validate_kdf(kdf)
   else:

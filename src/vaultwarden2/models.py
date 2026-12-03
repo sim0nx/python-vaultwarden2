@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 Georges Toth
+# SPDX-License-Identifier: Apache-2.0
+
 """Data models: decrypted vault items, folders, organizations, accounts and their enums.
 
 All models are frozen dataclasses: change them with ``dataclasses.replace``. Enum-typed attributes hold the enum
@@ -191,15 +194,6 @@ class MemberStatus(IntEnum):
   INVITED = 0
   ACCEPTED = 1
   CONFIRMED = 2
-
-
-def _raw() -> Any:
-  """A dataclass field for the original server JSON: not part of ``repr()``, equality or hashing.
-
-  Returns:
-    The field definition.
-  """
-  return field(default_factory=dict, repr=False, compare=False, hash=False)
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -464,7 +458,7 @@ class Cipher:
   edit: bool = True
   view_password: bool = True
   issues: tuple[str, ...] = field(default=(), compare=False, hash=False)
-  raw: dict[str, Any] = _raw()
+  raw: dict[str, Any] = field(default_factory=dict, repr=False, compare=False, hash=False)
 
   @property
   def is_deleted(self) -> bool:
@@ -500,7 +494,7 @@ class Folder:
   name: str | None
   id: str = ''
   revision_date: datetime | None = None
-  raw: dict[str, Any] = _raw()
+  raw: dict[str, Any] = field(default_factory=dict, repr=False, compare=False, hash=False)
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -522,7 +516,7 @@ class Organization:
   type: OrganizationUserType | int | None = None
   status: int | None = None
   enabled: bool = True
-  raw: dict[str, Any] = _raw()
+  raw: dict[str, Any] = field(default_factory=dict, repr=False, compare=False, hash=False)
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -548,7 +542,7 @@ class Collection:
   read_only: bool = False
   hide_passwords: bool = False
   manage: bool = False
-  raw: dict[str, Any] = _raw()
+  raw: dict[str, Any] = field(default_factory=dict, repr=False, compare=False, hash=False)
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -593,7 +587,7 @@ class Member:
   type: OrganizationUserType | int | None = None
   status: MemberStatus | int | None = None
   collections: tuple[CollectionAccess, ...] = ()
-  raw: dict[str, Any] = _raw()
+  raw: dict[str, Any] = field(default_factory=dict, repr=False, compare=False, hash=False)
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -615,7 +609,7 @@ class Group:
   name: str
   external_id: str | None = None
   collections: tuple[CollectionAccess, ...] = ()
-  raw: dict[str, Any] = _raw()
+  raw: dict[str, Any] = field(default_factory=dict, repr=False, compare=False, hash=False)
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -633,7 +627,7 @@ class Policy:
   type: PolicyType | int
   enabled: bool
   data: dict[str, Any] | None = None
-  raw: dict[str, Any] = _raw()
+  raw: dict[str, Any] = field(default_factory=dict, repr=False, compare=False, hash=False)
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -687,7 +681,7 @@ class KnownDevice:
   type: int | None
   identifier: str | None
   creation_date: datetime | None = None
-  raw: dict[str, Any] = _raw()
+  raw: dict[str, Any] = field(default_factory=dict, repr=False, compare=False, hash=False)
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -709,7 +703,7 @@ class Profile:
   name: str | None = None
   email_verified: bool = False
   premium: bool = False
-  raw: dict[str, Any] = _raw()
+  raw: dict[str, Any] = field(default_factory=dict, repr=False, compare=False, hash=False)
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -790,7 +784,7 @@ class AdminUser:
   created_at: datetime | None = None
   last_active: datetime | None = None
   organizations: tuple[AdminMembership, ...] = ()
-  raw: dict[str, Any] = _raw()
+  raw: dict[str, Any] = field(default_factory=dict, repr=False, compare=False, hash=False)
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

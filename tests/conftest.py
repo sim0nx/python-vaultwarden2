@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 Georges Toth
+# SPDX-License-Identifier: Apache-2.0
+
 """Shared fixtures.
 
 Integration tests (``@pytest.mark.integration``) talk to the server at ``VW_TEST_URL``

@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 Georges Toth
+# SPDX-License-Identifier: Apache-2.0
+
 """Regression tests for the security review findings (2026-11-28)."""
 
 from __future__ import annotations
@@ -90,7 +93,7 @@ def test_secrets_hidden_from_repr() -> None:
 @pytest.mark.parametrize(
   ('url', 'warns'), [('http://vault.example.org', True), ('https://vault.example.org', False), ('http://127.0.0.1:8080', False), ('http://vw.localhost', False)]
 )
-def test_plain_http_warns_for_remote_servers(url: str, warns: bool) -> None:
+def test_plain_http_warns_for_remote_servers(url: str, *, warns: bool) -> None:
   from vaultwarden2 import VaultwardenClient  # noqa: PLC0415
 
   with warnings.catch_warnings(record=True) as caught:

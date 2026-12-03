@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 Georges Toth
+# SPDX-License-Identifier: Apache-2.0
+
 """Crypto tests. Known-answer vectors come from the official SDK's tests (bitwarden/sdk-internal, bitwarden-crypto master_key.rs); the e-mail addresses are part of those vectors."""
 
 from __future__ import annotations

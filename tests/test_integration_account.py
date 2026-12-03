@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 Georges Toth
+# SPDX-License-Identifier: Apache-2.0
+
 """Account management against a real vaultwarden, for both clients. Skipped when no server is reachable."""
 
 from __future__ import annotations
@@ -95,7 +98,8 @@ def test_totp_two_step_login_and_recovery(acct: Account) -> None:
   vw = acct.client
   assert vw.two_factor_providers() == []
   setup = vw.begin_totp_setup(PASSWORD)
-  assert setup.uri.startswith('otpauth://totp/') and setup.secret in setup.uri
+  assert setup.uri.startswith('otpauth://totp/')
+  assert setup.secret in setup.uri
   assert vw.two_factor_providers() == []  # nothing enabled before finishing
   recovery = vw.finish_totp_setup(setup, PASSWORD, totp_code(setup.secret).code)
   assert recovery

@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 Georges Toth
+# SPDX-License-Identifier: Apache-2.0
+
 """Organizations against a real vaultwarden: two accounts (owner + member). Skipped when no server is reachable."""
 
 from __future__ import annotations

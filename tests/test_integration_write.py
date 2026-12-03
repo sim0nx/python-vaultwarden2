@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 Georges Toth
+# SPDX-License-Identifier: Apache-2.0
+
 """Write operations against a real vaultwarden (docker compose up -d). Skipped when no server is reachable."""
 
 from __future__ import annotations

@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 Georges Toth
+# SPDX-License-Identifier: Apache-2.0
+
 """Finding items locally (the server cannot search encrypted data).
 
 * `search`: case-insensitive substring search over name, username, URIs, notes and custom field names.
@@ -34,7 +37,7 @@ REGEX_TIMEOUT = 0.1
 """Seconds one regular-expression match rule may take against one URL; slower rules count as no match."""
 
 
-def _visible(cipher: Cipher, include_archived: bool, include_deleted: bool) -> bool:
+def _visible(cipher: Cipher, *, include_archived: bool, include_deleted: bool) -> bool:
   """Whether an item passes the archived / trash filters.
 
   Args:
@@ -65,7 +68,7 @@ def search(ciphers: Iterable[Cipher], query: str, *, include_archived: bool = Fa
   needle = query.casefold()
   result = []
   for c in ciphers:
-    if not _visible(c, include_archived, include_deleted):
+    if not _visible(c, include_archived=include_archived, include_deleted=include_deleted):
       continue
     haystack = [c.name, c.notes, *(f.name for f in c.fields)]
     if c.login:
@@ -232,7 +235,7 @@ def find_by_uri(
   target_host, target_url = _parse(url)
   result = []
   for c in ciphers:
-    if not c.login or not _visible(c, include_archived, include_deleted):
+    if not c.login or not _visible(c, include_archived=include_archived, include_deleted=include_deleted):
       continue
     for u in c.login.uris:
       if not u.uri:

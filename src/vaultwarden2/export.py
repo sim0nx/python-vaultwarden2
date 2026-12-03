@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 Georges Toth
+# SPDX-License-Identifier: Apache-2.0
+
 """Unencrypted JSON export in the web vault's format ("Bitwarden JSON"), importable by the web vault and the official apps.
 
 The output contains every secret in plain text. Store it accordingly.

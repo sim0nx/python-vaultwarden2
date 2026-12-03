@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 Georges Toth
+# SPDX-License-Identifier: Apache-2.0
+
 """Network-free encoding of models into encrypted request bodies.
 
 Updates start from the item's original server JSON (``raw``) and overwrite only what this library models, so

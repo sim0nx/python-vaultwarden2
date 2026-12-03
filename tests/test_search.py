@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 Georges Toth
+# SPDX-License-Identifier: Apache-2.0
+
 """Local search and URI matching (no server)."""
 
 from __future__ import annotations
@@ -68,7 +71,7 @@ def test_host_mode_matches_exact_host_only() -> None:
     ('https://192.168.1.10', None, 'https://10.1.1.10', False),
   ],
 )
-def test_autofill_mode_rules(stored: str, match: UriMatch | None, url: str, hit: bool) -> None:
+def test_autofill_mode_rules(stored: str, match: UriMatch | None, url: str, *, hit: bool) -> None:
   items = [login('x', LoginUri(uri=stored, match=match))]
   assert bool(s.find_by_uri(items, url, mode='autofill')) == hit
 

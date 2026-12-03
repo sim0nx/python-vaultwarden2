@@ -44,7 +44,7 @@ jobs:
       - name: Install dependencies
         run: |
           '${{ steps.python.outputs.python-path }}' -m pip install uv
-          uv sync --group dev --group docs --extra zstd --extra psl --python '${{ steps.python.outputs.python-path }}'
+          uv sync --group dev --group docs --group test --extra zstd --extra psl --python '${{ steps.python.outputs.python-path }}'
       - run: uv run pytest -m "not integration" --cov --cov-report=term
 
   # Runs on the Ubuntu VM (not in a container): it starts vaultwarden with docker compose.
@@ -63,7 +63,7 @@ jobs:
       - name: Install dependencies
         run: |
           '${{ steps.python.outputs.python-path }}' -m pip install uv
-          uv sync --group dev --group docs --extra zstd --extra psl --python '${{ steps.python.outputs.python-path }}'
+          uv sync --group dev --group docs --group test --extra zstd --extra psl --python '${{ steps.python.outputs.python-path }}'
       - name: admin token for the throwaway test server
         run: |
           token="$(openssl rand -hex 32)"

@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 Georges Toth
+# SPDX-License-Identifier: Apache-2.0
+
 """Vaultwarden client-side cryptography, without any network access.
 
 Most users never need this module: the clients encrypt and decrypt automatically. It is public for tooling

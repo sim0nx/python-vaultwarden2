@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 Georges Toth
+# SPDX-License-Identifier: Apache-2.0
+
 """Personal vault: items, folders, attachments."""
 
 from __future__ import annotations
@@ -463,7 +466,7 @@ class AsyncVaultMixin(_account_mod.AsyncAccountMixin):
       VaultwardenError: The folder was not found.
     """
     folder_id = await self._resolve_folder(folder)
-    ids = await self._validated_ids(items, 'move', lambda c: None)
+    ids = await self._validated_ids(items, 'move', lambda _: None)
     if ids:
       await self.request('POST', '/api/ciphers/move', json={'ids': ids, 'folderId': folder_id})
 
@@ -962,7 +965,7 @@ class AsyncVaultMixin(_account_mod.AsyncAccountMixin):
     body = {'folderId': folder_id, 'favorite': current.favorite}
     return _core.decrypt_cipher(await self.request('PUT', f'/api/ciphers/{_seg(current.id)}/partial', json=body), self._require_keys())
 
-  async def set_favorite(self, item: ItemRef, favorite: bool = True) -> Cipher:
+  async def set_favorite(self, item: ItemRef, *, favorite: bool = True) -> Cipher:
     """Mark or unmark an item as favorite. Nothing is re-encrypted.
 
     Args:

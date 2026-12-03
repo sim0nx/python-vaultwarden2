@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 Georges Toth
+# SPDX-License-Identifier: Apache-2.0
+
 """Account management.
 
 Every operation is a single server-side request. Password, KDF and email changes only re-wrap the user key

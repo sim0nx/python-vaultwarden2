@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 Georges Toth
+# SPDX-License-Identifier: Apache-2.0
+
 """Encrypted, compressed dump files of a vault or organization export.
 
 Pipeline: JSON export (see [vaultwarden2.export][]) -> compress -> encrypt -> file.

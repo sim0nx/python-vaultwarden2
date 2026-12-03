@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 Georges Toth
+# SPDX-License-Identifier: Apache-2.0
+
 """End-to-end tests against a real vaultwarden (docker compose up -d). Skipped when no server is reachable."""
 
 from __future__ import annotations
@@ -13,8 +16,6 @@ from vaultwarden2.crypto import KdfParams, KdfType
 from vaultwarden2.models import CipherType, FieldType
 
 if TYPE_CHECKING:
-  from collections.abc import Iterator
-
   from conftest import Connect
 
 pytestmark = pytest.mark.integration
@@ -74,13 +75,13 @@ def _seed(vw: VaultwardenClient) -> tuple[str, str, str]:
 
 
 @pytest.fixture(scope='module')
-def account(connect: Connect) -> Iterator[Account]:
+def account(connect: Connect) -> Account:
   email = _new_email()
   with connect() as vw:
     vw.register(email, PASSWORD, name='Integration Test', kdf=FAST_PBKDF2)
     vw.login_password(email, PASSWORD)
     folder_id, login_id, card_id = _seed(vw)
-  yield Account(email, folder_id, login_id, card_id)
+  return Account(email, folder_id, login_id, card_id)
 
 
 def test_prelogin_returns_account_kdf(connect: Connect, account: Account) -> None:

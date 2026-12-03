@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 Georges Toth
+# SPDX-License-Identifier: Apache-2.0
+
 """Network-free core shared by the async and sync clients.
 
 Request bodies, response parsing, key unlocking and decryption of server data. Nothing here performs I/O.
@@ -765,7 +768,7 @@ def decrypt_cipher(raw: Any, keys: UserKeys) -> Cipher:
     # Types without a dedicated model: decrypt whatever type object is present.
     known = {'login', 'securenote', 'card', 'identity', 'sshkey'}
     for name, value in obj.raw.items():
-      if isinstance(value, dict) and name.lower() not in known and name.lower() not in {'permissions'}:
+      if isinstance(value, dict) and name.lower() not in known and name.lower() != 'permissions':
         data[name] = _dec_any(value, key)
   return Cipher(
     id=cipher_id,

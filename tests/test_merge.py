@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 Georges Toth
+# SPDX-License-Identifier: Apache-2.0
+
 """Never corrupt server data: three-way merge, issue handling and pre-upload verification (no server)."""
 
 from __future__ import annotations
@@ -163,7 +166,7 @@ def test_issue_in_list_protects_the_whole_list() -> None:
   raw['login']['uris'].append('not an object')
   item = read(raw)
   assert any('login.uris[2]' in i for i in item.issues)
-  with pytest.raises(UnsafeWriteError, match='login.uris'):
+  with pytest.raises(UnsafeWriteError, match=r'login\.uris'):
     _merge.plan_update(replace(item, login=replace(item.login, uris=())), raw, KEYS, 'u1')
   assert _merge.plan_update(replace(item, login=replace(item.login, username='bob')), raw, KEYS, 'u1') is not None
 

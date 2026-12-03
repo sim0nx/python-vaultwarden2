@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 Georges Toth
+# SPDX-License-Identifier: Apache-2.0
+
 """Safe item updates: three-way merge onto the current server version, and verification before upload.
 
 The server stores an item's content as one blob and replaces it on every update, so the client must make

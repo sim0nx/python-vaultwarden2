@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 Georges Toth
+# SPDX-License-Identifier: Apache-2.0
+
 """The examples in the client's docstring must run as written (against a real vaultwarden)."""
 
 from __future__ import annotations
@@ -22,7 +25,7 @@ pytestmark = pytest.mark.integration
 
 def _examples() -> list[str]:
   doc = inspect.getdoc(VaultwardenClient) or ''
-  return [textwrap.dedent(code) for code in re.findall(r'```python\n(.*?)```', doc, re.S)]
+  return [textwrap.dedent(code) for code in re.findall(r'```python\n(.*?)```', doc, re.DOTALL)]
 
 
 def test_docstring_has_password_and_api_key_examples() -> None:

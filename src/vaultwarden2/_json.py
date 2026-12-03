@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 Georges Toth
+# SPDX-License-Identifier: Apache-2.0
+
 """Lenient JSON access for server responses.
 
 Vaultwarden JSON mixes camelCase and PascalCase and changes over time. Everything here
@@ -135,7 +138,7 @@ class JsonObject:
       return int(v)
     return self._typed(key, int, 'an integer')  # type: ignore[no-any-return]
 
-  def get_bool(self, key: str, default: bool = False) -> bool:
+  def get_bool(self, key: str, *, default: bool = False) -> bool:
     """A boolean value.
 
     Args:
@@ -161,7 +164,7 @@ class JsonObject:
     if v is None:
       return None
     try:
-      return datetime.fromisoformat(v.replace('Z', '+00:00'))
+      return datetime.fromisoformat(v)
     except ValueError:
       self.issue(key, 'not an ISO-8601 timestamp')
       return None

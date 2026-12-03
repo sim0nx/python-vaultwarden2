@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 Georges Toth
+# SPDX-License-Identifier: Apache-2.0
+
 """Regression tests for the 2026-11-29 review: odd server answers and inputs must not lose data or hide items."""
 
 from __future__ import annotations
@@ -18,7 +21,7 @@ from cryptography.hazmat.primitives.asymmetric import rsa, x448
 from vaultwarden2 import VaultwardenAdmin, VaultwardenClient, _core, _merge, crypto, dump, search, totp
 from vaultwarden2._json import JsonObject
 from vaultwarden2.crypto import SymmetricKey
-from vaultwarden2.errors import ApiError, CryptoError, TotpError, TwoFactorRequiredError, UnsafeWriteError, VaultwardenError
+from vaultwarden2.errors import ApiError, CryptoError, TotpError, TwoFactorRequiredError, UnsafeWriteError, VaultwardenDataWarning, VaultwardenError
 from vaultwarden2.models import Attachment, Cipher, CipherType, Login, LoginUri, OrganizationUserType, SshKey, UriMatch
 
 if TYPE_CHECKING:
@@ -104,7 +107,7 @@ def test_hidden_type_data_is_never_overwritten(change: dict[str, Any]) -> None:
 # ---------------------------------------------------------------- 2: non-JSON success answers
 
 
-def html_page(request: httpx2.Request) -> httpx2.Response:
+def html_page(_request: httpx2.Request) -> httpx2.Response:
   return httpx2.Response(200, text='<html>Please sign in</html>', headers={'content-type': 'text/html'})
 
 
@@ -139,7 +142,7 @@ def test_numeric_strings_still_accepted() -> None:
 def test_one_malformed_item_does_not_break_sync() -> None:
   evil = note('evil', fields=[{'name': enc('f'), 'value': enc('v'), 'type': 0, 'linkedId': '9' * 5000}])
   handler, _ = recorder({('GET', '/api/sync'): sync_body([note('good'), evil])})
-  with pytest.warns(UserWarning):
+  with pytest.warns(VaultwardenDataWarning):
     vault = client(handler).sync()
   assert {c.id for c in vault.ciphers} == {'good', 'evil'}
   assert next(c for c in vault.ciphers if c.id == 'evil').issues
@@ -184,10 +187,10 @@ def test_dump_vault_refuses_an_incomplete_backup(tmp_path: Path) -> None:
   handler, _ = recorder({('GET', '/api/sync'): sync_body([note('good'), foreign])})
   vw = client(handler)
   path = tmp_path / 'vault.dump'
-  with pytest.warns(UserWarning), pytest.raises(CryptoError, match='foreign'):
+  with pytest.warns(VaultwardenDataWarning), pytest.raises(CryptoError, match='foreign'):
     vw.dump_vault(path, 'pass phrase', compressor=dump.NO_COMPRESSION, argon2=dump.Argon2Params(1, 8 * 1024, 1))
   assert not path.exists()
-  with pytest.warns(UserWarning):
+  with pytest.warns(VaultwardenDataWarning):
     vw.dump_vault(path, 'pass phrase', compressor=dump.NO_COMPRESSION, argon2=dump.Argon2Params(1, 8 * 1024, 1), allow_incomplete=True)
   assert [i['id'] for i in dump.load_dump(path, 'pass phrase')['items']] == ['good']
 

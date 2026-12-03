@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 Georges Toth
+# SPDX-License-Identifier: Apache-2.0
+
 """TOTP codes from stored seeds (no server)."""
 
 from __future__ import annotations

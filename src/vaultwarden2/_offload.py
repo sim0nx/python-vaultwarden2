@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 Georges Toth
+# SPDX-License-Identifier: Apache-2.0
+
 """Concurrency helpers in async and sync variants.
 
 The async client uses ``arun_cpu`` / ``new_async_lock``; unasyncd renames them to ``run_cpu`` /

@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 Georges Toth
+# SPDX-License-Identifier: Apache-2.0
+
 """Search, archive, bulk operations and item keys against a real vaultwarden, for both clients."""
 
 from __future__ import annotations

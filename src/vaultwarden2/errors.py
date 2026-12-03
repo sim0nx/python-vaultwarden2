@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 Georges Toth
+# SPDX-License-Identifier: Apache-2.0
+
 """Exceptions and warnings raised by vaultwarden2.
 
 All exceptions derive from [VaultwardenError][vaultwarden2.VaultwardenError], so one ``except`` clause catches

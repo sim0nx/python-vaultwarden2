@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 Georges Toth
+# SPDX-License-Identifier: Apache-2.0
+
 """Admin panel against a real vaultwarden, for both clients. Needs VW_ADMIN_TOKEN; skipped otherwise."""
 
 from __future__ import annotations

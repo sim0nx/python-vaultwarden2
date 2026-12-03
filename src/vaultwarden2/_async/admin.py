@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 Georges Toth
+# SPDX-License-Identifier: Apache-2.0
+
 """Server administration through the vaultwarden admin panel.
 
 Authentication is the server's admin token (``ADMIN_TOKEN``); the panel answers with a session cookie that the

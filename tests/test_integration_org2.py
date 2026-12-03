@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 Georges Toth
+# SPDX-License-Identifier: Apache-2.0
+
 """Groups, policies, bulk members, org API key and export against a real vaultwarden."""
 
 from __future__ import annotations

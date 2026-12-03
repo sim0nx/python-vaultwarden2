@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 Georges Toth
+# SPDX-License-Identifier: Apache-2.0
+
 """Async event-loop responsiveness and single token refresh, against an in-process fake server (httpx2.MockTransport)."""
 
 from __future__ import annotations

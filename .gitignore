@@ -5,6 +5,7 @@ __pycache__/
 build/
 dist/
 .venv/
+.idea
 # Library: dependencies are resolved by the user, no lockfile
 uv.lock
 

@@ -69,9 +69,6 @@ test = [
   "anyio>=4.16",
 ]
 
-[tool.uv]
-default-groups = ["dev", "test"]
-
 [tool.hatch.version]
 source = "vcs"
 fallback-version = "0.0.0"
@@ -147,49 +144,7 @@ include = [
 ]
 
 [tool.ruff.lint]
-select = [
-  "E", # pycodestyle errors
-  "W", # pycodestyle warnings
-  "F", # pyflakes
-  "I", # isort
-  "C", # flake8-comprehensions
-  "B", # flake8-bugbear
-  "D", # pydocstyle
-  "N", # pep8-naming
-  "UP", # pyupgrade
-  "YTT", # flake8-2020
-  "ANN", # flake8-annotations
-  "ASYNC", # flake8-async
-  "S", # flake8-bandit
-  "BLE", # flake8-blind-except
-  "A", # flake8-builtins
-  "COM", # flake8-commas
-  "C4", # flake8-comprehensions
-  "DTZ", # flake8-datetimez
-  "EM103", # flake8-errmsg - dot-format-in-exception
-  "EXE", # flake8-executable
-  "ISC", # flake8-implicit-str-concat
-  "ICN", # flake8-import-conventions
-  "G", # flake8-logging-format
-  "INP", # flake8-no-pep420
-  "PIE", # flake8-pie
-  "T20", # flake8-print
-  "PYI", # flake8-pyi
-  "RSE", # flake8-raise
-  "RET", # flake8-return
-  "SLF", # flake8-self
-  "SLOT", # flake8-slots
-  "TID", # flake8-tidy-imports
-  "TC", # flake8-type-checking
-  "PTH", # flake8-use-pathlib
-  "TD", # flake8-todos
-  "FIX", # flake8-fixme
-  "ERA", # eradicate
-  "PL", # Pylint
-  "B904", # reraise-no-cause
-  "FLY", # flynt
-  "RUF013", # implicit-optional
-]
+select = ["ALL"]
 unfixable = ["ERA001"]
 extend-select = ["Q", "RUF100", "C90"]
 flake8-quotes = { inline-quotes = "single", multiline-quotes = "single" }
@@ -209,7 +164,14 @@ ignore = [
   "ISC001", # single-line-implicit-string-concatenation
   "Q001", # bad-quotes-multiline-string
   "D107", # __init__ docstring: constructor args are documented in the class docstring (pydoclint, mkdocstrings)
+  "TRY003", # raise-vanilla-args: exception messages stay inline where they are read
+  "EM101", # raw-string-in-exception: same
+  "EM102", # f-string-in-exception: same
 ]
+
+# Files carry SPDX headers; ruff's default pattern only knows "Copyright <year>".
+[tool.ruff.lint.flake8-copyright]
+notice-rgx = '(?i)SPDX-FileCopyrightText:\s+\d{4}'
 
 [tool.ruff.lint.per-file-ignores]
 "tests/*" = [
