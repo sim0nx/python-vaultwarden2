@@ -91,6 +91,7 @@ async def test_kdf_does_not_block_event_loop() -> None:
       await anyio.sleep(0.005)
 
   http = httpx2.AsyncClient(base_url='http://vw.localhost', transport=httpx2.MockTransport(server.handle))
+  elapsed = 0.0
   async with AsyncVaultwardenClient('http://vw.localhost', http_client=http) as vw, anyio.create_task_group() as tg:
     tg.start_soon(ticker)
     started = time.monotonic()

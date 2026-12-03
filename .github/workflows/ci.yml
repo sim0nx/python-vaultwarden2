@@ -24,8 +24,8 @@ jobs:
       - name: Install dependencies
         run: |
           '${{ steps.python.outputs.python-path }}' -m pip install uv
-          uv sync --group dev --group docs --extra zstd --extra psl --python '${{ steps.python.outputs.python-path }}'
-      - name: prek (file checks, unasyncd, ruff, pydoclint, mypy)
+          uv sync --group dev --group docs --group test --extra zstd --extra psl --python '${{ steps.python.outputs.python-path }}'
+      - name: prek (file checks, unasyncd, ruff, pydoclint, ty)
         # hooks that modify files (formatters, fixers) fail the run, so the diff is shown
         run: uv run --no-sync prek run --all-files --show-diff-on-failure
 

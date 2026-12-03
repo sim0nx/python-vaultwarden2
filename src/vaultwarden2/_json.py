@@ -122,7 +122,8 @@ class JsonObject:
     Returns:
       The string, or None if absent or not a string (recorded as issue).
     """
-    return self._typed(key, str, 'a string')  # type: ignore[no-any-return]
+    v = self._typed(key, str, 'a string')
+    return v if isinstance(v, str) else None
 
   def get_int(self, key: str) -> int | None:
     """An integer value; numeric strings (ASCII digits, at most 18) are accepted.
@@ -136,7 +137,8 @@ class JsonObject:
     v = self.get(key)
     if isinstance(v, str) and _INT_TEXT.fullmatch(v.strip()):
       return int(v)
-    return self._typed(key, int, 'an integer')  # type: ignore[no-any-return]
+    v = self._typed(key, int, 'an integer')  # never a bool: _typed only accepts bool when asked to
+    return v if isinstance(v, int) else None
 
   def get_bool(self, key: str, *, default: bool = False) -> bool:
     """A boolean value.

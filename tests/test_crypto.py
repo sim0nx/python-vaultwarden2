@@ -92,9 +92,9 @@ def test_rsa_keypair_and_shared_key_roundtrip() -> None:
   user_key = SymmetricKey.generate()
   public_b64, encrypted_private = crypto.generate_key_pair(user_key)
   private = crypto.load_private_key(encrypted_private, user_key)
-  public = serialization.load_der_public_key(base64.b64decode(public_b64))
+  public = crypto.load_public_key(public_b64)
   org_key = SymmetricKey.generate()
-  shared = crypto.rsa_encrypt(org_key.to_bytes(), public)  # type: ignore[arg-type]
+  shared = crypto.rsa_encrypt(org_key.to_bytes(), public)
   assert shared.type == EncStringType.RSA2048_OAEP_SHA1_B64
   assert SymmetricKey.from_bytes(crypto.rsa_decrypt(str(shared), private)) == org_key
 

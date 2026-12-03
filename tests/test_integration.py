@@ -71,7 +71,7 @@ def _seed(vw: VaultwardenClient) -> tuple[str, str, str]:
       'card': {'cardholderName': enc('Alice'), 'number': enc('4111111111111111'), 'expMonth': enc('12'), 'expYear': enc('2030'), 'code': enc('123')},
     },
   )
-  return folder['id'], login['id'], card['id']
+  return str(folder['id']), str(login['id']), str(card['id'])
 
 
 @pytest.fixture(scope='module')

@@ -5,11 +5,9 @@
 
 from __future__ import annotations
 
-import base64
 from typing import Any
 
 import pytest
-from cryptography.hazmat.primitives import serialization
 
 from vaultwarden2 import _core, crypto
 from vaultwarden2._json import JsonObject
@@ -100,9 +98,9 @@ class World:
     self.user_key = SymmetricKey.generate()
     public_b64, encrypted_private = crypto.generate_key_pair(self.user_key)
     self.keys = _core.UserKeys(user_key=self.user_key, private_key=crypto.load_private_key(encrypted_private, self.user_key))
-    public = serialization.load_der_public_key(base64.b64decode(public_b64))
+    public = crypto.load_public_key(public_b64)
     self.org_key = SymmetricKey.generate()
-    self.org_key_shared = str(crypto.rsa_encrypt(self.org_key.to_bytes(), public))  # type: ignore[arg-type]
+    self.org_key_shared = str(crypto.rsa_encrypt(self.org_key.to_bytes(), public))
 
   def enc(self, text: str, key: SymmetricKey | None = None) -> str:
     return str(crypto.encrypt(text, key or self.user_key))

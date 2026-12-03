@@ -26,10 +26,12 @@ from datetime import UTC, datetime
 from typing import Literal
 from urllib.parse import parse_qs, unquote, urlsplit
 
+from vaultwarden2._compat import override
 from vaultwarden2.errors import TotpError
 
 Algorithm = Literal['SHA1', 'SHA256', 'SHA512']
 _DIGESTS = {'SHA1': 'sha1', 'SHA256': 'sha256', 'SHA512': 'sha512'}
+_ALGORITHMS: dict[str, Algorithm] = {'SHA1': 'SHA1', 'SHA256': 'SHA256', 'SHA512': 'SHA512'}
 _STEAM_ALPHABET = '23456789BCDFGHJKMNPQRTVWXY'
 _STEAM_DIGITS = 5
 _BASE32 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'
@@ -74,6 +76,7 @@ class TotpCode:
   remaining: int
   valid_until: datetime
 
+  @override
   def __str__(self) -> str:
     """The code itself, so ``f'{code}'`` prints it.
 
@@ -150,7 +153,7 @@ def parse_totp(seed: str) -> TotpSpec:
     label_issuer, _, account = label.partition(':') if ':' in label else ('', '', label)
     return TotpSpec(
       secret=_b32decode(params['secret'][0]),
-      algorithm=algorithm if algorithm in _DIGESTS else 'SHA1',  # type: ignore[arg-type]
+      algorithm=_ALGORITHMS.get(algorithm, 'SHA1'),
       digits=min(max(_int_param(params, 'digits', 6), 0), 10),
       period=max(_int_param(params, 'period', 30), 1),
       issuer=(params.get('issuer') or [label_issuer.strip()])[0] or None,

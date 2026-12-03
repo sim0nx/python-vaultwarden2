@@ -16,6 +16,7 @@ from typing import TYPE_CHECKING, Any, Self
 import httpx2
 
 from vaultwarden2 import _core, _offload
+from vaultwarden2._compat import override
 from vaultwarden2._json import JsonObject
 from vaultwarden2.errors import AuthenticationError, UnsafeWriteError, VaultwardenError
 from vaultwarden2.models import AdminMembership, AdminOrganization, AdminUser, MemberStatus, OrganizationUserType
@@ -159,6 +160,7 @@ class AsyncVaultwardenAdmin:
     self._logged_in = False
     self._login_lock = _offload.new_async_lock()
 
+  @override
   def __repr__(self) -> str:
     """Show the server address, never the admin token.
 
@@ -232,7 +234,7 @@ class AsyncVaultwardenAdmin:
     for attempt in range(2):
       if not self._logged_in:
         async with self._login_lock:
-          if not self._logged_in:
+          if not self._logged_in:  # ty: ignore[redundant-condition-strict] - another caller may have logged in meanwhile
             await self.login()
       headers = {'Accept': 'application/json'} if accept_json else {}
       response = await self._http.request(method, f'/admin{path}', json=json, headers=headers)

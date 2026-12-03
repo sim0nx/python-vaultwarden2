@@ -35,6 +35,7 @@ from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
 from cryptography.hazmat.primitives.kdf.argon2 import Argon2id
 from cryptography.hazmat.primitives.kdf.hkdf import HKDFExpand
 
+from vaultwarden2._compat import override
 from vaultwarden2.errors import CryptoError
 
 if TYPE_CHECKING:
@@ -192,6 +193,7 @@ class SymmetricKey:
     if len(self.enc_key) != KEY_SIZE or (self.mac_key is not None and len(self.mac_key) != KEY_SIZE):
       raise CryptoError('invalid symmetric key size')
 
+  @override
   def __repr__(self) -> str:
     """Describe the key without its material.
 
@@ -349,6 +351,7 @@ class EncString:
       raise CryptoError('malformed EncString (iv/mac size)')
     return cls(enc_type, data, iv, mac)
 
+  @override
   def __str__(self) -> str:
     """Serialize to the string form.
 

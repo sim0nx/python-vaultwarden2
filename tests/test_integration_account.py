@@ -60,7 +60,9 @@ def test_verify_password(acct: Account) -> None:
 def test_change_master_password_keeps_vault(acct: Account) -> None:
   acct.client.change_master_password(PASSWORD, NEW_PASSWORD, hint='the long one')
   # this client continues working
-  assert acct.client.get_cipher(acct.item.id).login.password == 'item-secret'  # type: ignore[union-attr]
+  login = acct.client.get_cipher(acct.item.id).login
+  assert login is not None
+  assert login.password == 'item-secret'
   with acct.connect() as vw, pytest.raises(AuthenticationError):
     vw.login_password(acct.email, PASSWORD)
   with _fresh_login(acct, acct.email, NEW_PASSWORD) as vw:
@@ -91,7 +93,9 @@ def test_change_email(acct: Account) -> None:
   with acct.connect() as vw, pytest.raises(AuthenticationError):
     vw.login_password(acct.email, PASSWORD)
   with _fresh_login(acct, new_email, PASSWORD) as vw:
-    assert vw.get_cipher(acct.item.id).login.password == 'item-secret'  # type: ignore[union-attr]
+    login = vw.get_cipher(acct.item.id).login
+    assert login is not None
+    assert login.password == 'item-secret'
 
 
 def test_totp_two_step_login_and_recovery(acct: Account) -> None:

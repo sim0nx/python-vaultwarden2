@@ -6,6 +6,7 @@
 from __future__ import annotations
 
 from datetime import UTC, datetime
+from typing import Any
 
 import pytest
 
@@ -15,9 +16,9 @@ from vaultwarden2.models import Cipher, CipherType, CustomField, FieldType, Logi
 T0 = datetime(2026, 1, 1, tzinfo=UTC)
 
 
-def login(id_: str, *uris: str | LoginUri, name: str = 'item', username: str | None = None, **kw: object) -> Cipher:
+def login(id_: str, *uris: str | LoginUri, name: str = 'item', username: str | None = None, **kw: Any) -> Cipher:
   parsed = tuple(u if isinstance(u, LoginUri) else LoginUri(uri=u) for u in uris)
-  return Cipher(id=id_, type=CipherType.LOGIN, name=name, login=Login(username=username, password='secret-pw', uris=parsed), **kw)  # type: ignore[arg-type]
+  return Cipher(id=id_, type=CipherType.LOGIN, name=name, login=Login(username=username, password='secret-pw', uris=parsed), **kw)
 
 
 def test_search_fields_and_secrets() -> None:

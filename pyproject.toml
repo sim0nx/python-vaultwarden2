@@ -61,6 +61,7 @@ dev = [
   "prek>=0.5.12",
   "unasyncd>=0.10",
   "pydoclint>=0.12",
+  "ty>=1.1.0",
 ]
 test = [
   "pytest>=9.1",
@@ -120,6 +121,17 @@ files = [
   "src/vaultwarden2/**/*.py",
   "tests/**/*.py",
 ]
+
+[tool.ty.src]
+include = [
+  "src/**/*.py",
+  "tests/**/*.py",
+]
+
+[tool.ty.rules]
+all = "error"
+# '' and None both mean "missing" in server data; the falsy checks are deliberate (owner decision 2026-12-04).
+truthiness-test-of-none-union = "ignore"
 
 [tool.pytest.ini_options]
 minversion = "9.0"

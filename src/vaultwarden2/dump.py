@@ -30,7 +30,7 @@ import os
 import struct
 from dataclasses import dataclass
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, Protocol
+from typing import TYPE_CHECKING, Any, Protocol, cast
 
 from cryptography.exceptions import InvalidTag
 from cryptography.hazmat.primitives.ciphers.aead import ChaCha20Poly1305
@@ -144,7 +144,7 @@ def _zstd() -> Compressor | None:
   """
   for module in ('compression.zstd', 'zstandard'):
     try:
-      return importlib.import_module(module)
+      return cast('Compressor', importlib.import_module(module))
     except ImportError:
       continue
   return None
@@ -174,7 +174,7 @@ def compressor_by_name(name: str) -> Compressor:
       raise VaultwardenError('file is zstd-compressed: use Python 3.14+ or install the zstd extra (pip install python-vaultwarden2[zstd])')
     return zstd
   if name in _STDLIB:
-    return importlib.import_module(name)
+    return cast('Compressor', importlib.import_module(name))
   raise VaultwardenError(f'unknown compressor {name!r}; pass it explicitly via compressor=')
 
 

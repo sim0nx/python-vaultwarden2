@@ -72,13 +72,14 @@ def test_other_item_types(vw: VaultwardenClient) -> None:
   ssh = vw.create_ssh_key('Deploy key', private_key=pem)
   by_id = {c.id: c for c in vw.sync().ciphers}
   assert by_id[note.id].notes == 'SSID: home'
-  assert by_id[card.id].card is not None
-  assert by_id[card.id].card.number == '4111111111111111'  # type: ignore[union-attr]
-  assert by_id[ident.id].identity is not None
-  assert by_id[ident.id].identity.last_name == 'Doe'  # type: ignore[union-attr]
-  assert by_id[ssh.id].ssh_key is not None
-  assert by_id[ssh.id].ssh_key.public_key.startswith('ssh-ed25519 ')  # type: ignore[union-attr]
-  assert by_id[ssh.id].ssh_key.key_fingerprint.startswith('SHA256:')  # type: ignore[union-attr]
+  card_data, identity, ssh_key = by_id[card.id].card, by_id[ident.id].identity, by_id[ssh.id].ssh_key
+  assert card_data is not None
+  assert identity is not None
+  assert ssh_key is not None
+  assert card_data.number == '4111111111111111'
+  assert identity.last_name == 'Doe'
+  assert (ssh_key.public_key or '').startswith('ssh-ed25519 ')
+  assert (ssh_key.key_fingerprint or '').startswith('SHA256:')
 
 
 def test_low_level_create_and_update(vw: VaultwardenClient) -> None:

@@ -47,9 +47,9 @@ repos:
         types: [python]
         files: ^src/vaultwarden2/
         exclude: ^src/vaultwarden2/_sync/
-      - id: mypy
-        name: mypy
-        entry: uv run mypy
+      - id: ty
+        name: ty (type check; mypy stays configured in pyproject.toml for manual runs)
+        entry: uv run ty check --no-progress
         language: system
         types: [python]
         pass_filenames: false

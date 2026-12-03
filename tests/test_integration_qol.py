@@ -42,7 +42,9 @@ def test_new_items_get_their_own_key(vw: VaultwardenClient) -> None:
   assert item.raw.get('key')
   item = vw.add_attachment(item, 'f.txt', b'data')
   assert vw.download_attachment(item, item.attachments[0]) == b'data'
-  assert vw.set_password(item, 'pw2').login.password == 'pw2'  # type: ignore[union-attr]
+  login = vw.set_password(item, 'pw2').login
+  assert login is not None
+  assert login.password == 'pw2'
 
 
 def test_search_and_find_by_uri(vw: VaultwardenClient) -> None:

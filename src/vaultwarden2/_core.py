@@ -16,6 +16,7 @@ from enum import IntEnum
 from typing import TYPE_CHECKING, Any, TypeVar
 
 from vaultwarden2 import crypto
+from vaultwarden2._compat import override
 from vaultwarden2._json import JsonObject
 from vaultwarden2.crypto import KdfParams, KdfType, SymmetricKey
 from vaultwarden2.errors import ApiError, AuthenticationError, CryptoError, RateLimitError, TwoFactorRequiredError, UnsafeWriteError, VaultwardenDataWarning
@@ -102,6 +103,7 @@ class UserKeys:
   private_key: RSAPrivateKey | None = None
   org_keys: dict[str, SymmetricKey] = field(default_factory=dict)
 
+  @override
   def __repr__(self) -> str:
     """Describe the keys without their material.
 

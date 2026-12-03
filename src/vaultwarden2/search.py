@@ -27,6 +27,8 @@ from vaultwarden2.models import UriMatch
 if TYPE_CHECKING:
   from collections.abc import Iterable
 
+  from publicsuffixlist import PublicSuffixList
+
   from vaultwarden2.models import Cipher
 
 log = logging.getLogger('vaultwarden2')
@@ -125,7 +127,7 @@ def _host_only(host: str) -> str:
 
 
 @functools.cache
-def _psl() -> object | None:
+def _psl() -> PublicSuffixList | None:
   """The Public Suffix List, loaded once (optional extra ``psl``).
 
   Returns:
@@ -158,7 +160,7 @@ def base_domain(host: str) -> str:
     ipaddress.ip_address(name.strip('[]'))
   except ValueError:
     psl = _psl()
-    suffix = psl.privatesuffix(name) if psl is not None else None  # type: ignore[attr-defined]
+    suffix = psl.privatesuffix(name) if psl is not None else None
     return suffix or name
   return name
 
